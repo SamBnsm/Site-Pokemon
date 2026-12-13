@@ -3250,3 +3250,181 @@ html:has(.recherche[open]),html.rideau-ouvert{overflow:hidden;overscroll-behavio
     transition-timing-function:ease-out;
   }
 }
+
+/* assets/telephone.css */
+/* Téléphones. Ne pas redimensionner la piste du film ni les paliers du studio. */
+@media (max-width:540px), (max-width:980px) and (max-height:500px) {
+  .nav.equipee .menu-k i {background:currentColor;border-radius:1px}
+  .nav.equipee .menu-k[aria-expanded=true] i:first-child {transform:translateY(3.3px) rotate(45deg)}
+  .nav.equipee .menu-k[aria-expanded=true] i+i {transform:translateY(-3.3px) rotate(-45deg)}
+  .nav.equipee button:is(.menu-k,.ouvrir-recherche,.audio) {width:44px;flex-basis:44px}
+  .nav.equipee .liaisons {scroll-padding-top:var(--nav-h);padding-bottom:max(3dvh,env(safe-area-inset-bottom))}
+  .recherche[open] {margin-top:5dvh;max-height:90dvh;padding:clamp(14px,4vw,22px)}
+  .recherche input {font-size:16px;margin-block:14px;padding:13px 10px}
+  .recherche input::placeholder {font-size:clamp(13px,3.8vw,16px)}
+  .recherche a {gap:10px;padding-inline:3px}
+  .recherche a b {min-width:0}
+  .loupe .fermer {top:max(9px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right))}
+  #energies .identite {font-size:clamp(10px,2.7vw,12px)}
+  #aide .infos-rubrique h2 {font-size:clamp(26px,7.5vw,34px);line-height:1.08}
+  #aide .infos-corps,.panier-nom,.panier-resume-titre {overflow-wrap:anywhere}
+  #confirmation .titre-page {font-size:clamp(34px,11vw,56px)}
+  #panier .panier-quantite button {width:44px;min-height:44px}
+  #panier .panier-supprimer {min-height:44px}
+  .simulation-fenetre[open] {max-height:92dvh;overscroll-behavior:contain}
+}
+@media (max-width:540px) and (orientation:portrait) {
+  /* Les commandes restent dans la zone visible avec la barre du navigateur ouverte. */
+  .galerie-duel {--format:100svh}
+  .galerie-duel .voute {top:max(14svh,calc(var(--nav-h) + 10px))}
+  .galerie-duel .voute p {font-size:clamp(10px,2.6vw,12px);letter-spacing:.08em}
+  .galerie-duel .voute h1 {width:min(86vw,48svh)}
+  .galerie-duel .trio {top:52%}
+  .galerie-duel .kanto {--carte:min(36vw,19svh)}
+  .galerie-duel :is(.heures,.descendre) {bottom:max(9px,2.4svh,env(safe-area-inset-bottom))}
+  .galerie-duel .acces-kanto {bottom:max(73px,13svh,calc(64px + env(safe-area-inset-bottom)))}
+  .kanto .invitation {min-height:50px}
+  .loupe .agrandissement::before {max-width:100vw}
+  .loupe .agrandissement {padding-bottom:max(12px,env(safe-area-inset-bottom));gap:16px}
+  .loupe {--largeur-carte:min(86vw,44svh,max(128px,calc(72svh - 202px)))}
+  #energies :is(.guide,.direct) {bottom:max(9px,1.6svh,env(safe-area-inset-bottom))}
+  #energies .sous-titre {bottom:max(65px,10svh,calc(55px + env(safe-area-inset-bottom)))}
+  #energies .focus-article {font-size:min(8.7vw,5.2svh)}
+  #energies .passage {width:76%;left:6%;top:66%}
+  #energies .passage small {font-size:12px}
+  #energies .jalons {top:76%}
+  #collection .index-collection p {position:static;clip-path:none;height:auto;font-size:clamp(22px,6.6vw,32px)}
+  #collection .index-collection {display:block;padding-block:6px 0}
+  #collection .index-collection nav {margin-top:0;gap:6px}
+  #collection .index-collection a {min-height:44px}
+  #collection .chapitre:first-of-type .satellite {width:min(100%,36svh)}
+  #collection .plan {padding-block:10px 14px;gap:12px}
+  #collection .indice {font-size:clamp(64px,min(27vw,13svh),128px)}
+  #collection .mode-emploi summary {min-height:46px}
+  #panier .panier-plein {gap:20px}
+  #panier .panier-ligne {grid-template:"miniature infos total" auto "quantite quantite supprimer" auto / clamp(50px,16vw,72px) minmax(0,1fr) auto;column-gap:10px}
+  #panier .panier-nom {font-size:clamp(23px,6.5vw,31px)}
+  #panier .panier-miniature {width:100%;height:auto}
+  #panier .panier-resume,#confirmation .panier-resume {padding:clamp(16px,5vw,24px)}
+  #panier .panier-montant {font-size:clamp(24px,7.5vw,32px)}
+}
+@media (max-width:540px) and (orientation:portrait) and (max-height:735px) {
+  .nav.equipee .liaisons {padding:calc(var(--nav-h) + 3svh) 6vw max(14px,env(safe-area-inset-bottom));gap:.6svh}
+  .nav.equipee .liaisons>a {font-size:clamp(28px,6.2svh,42px);min-height:max(44px,8.2svh)}
+  .nav.equipee .liaisons .offre-mobile {padding-top:5px}
+  .nav.equipee .offre-mobile img {aspect-ratio:1.42;margin-bottom:6px}
+  .galerie-duel .voute p {margin-bottom:1svh}
+  .galerie-duel .trio {top:50%}
+  #energies .passage {top:auto;bottom:max(63px,12svh,calc(53px + env(safe-area-inset-bottom)))}
+  #energies .passage small {margin-bottom:7px;padding-top:5px}
+  #energies .passage p {margin-top:7px;font-size:14px}
+  #energies .passage strong {font-size:min(7.7vw,4.7svh)}
+  #collection .chapitre:first-of-type .satellite {width:min(100%,28svh)}
+  #collection .achat h2 {margin-block:8px}
+  #collection .tarif {margin-top:9px}
+  #collection .plan {padding-block:4px 12px;gap:8px}
+  #collection .tarif .bouton {min-height:48px}
+  #panier,#confirmation {padding-top:calc(var(--nav-h) + 15px);padding-bottom:18px}
+  #panier .panier-plein {gap:14px;margin-top:12px}
+  #panier .panier-ligne {padding-block:10px}
+  #panier .panier-resume {gap:8px}
+}
+@media (max-width:540px) and (orientation:portrait) and (max-height:530px) {
+  .galerie-duel .voute {top:calc(var(--nav-h) + 6px)}
+  .simulation-fenetre[open] {padding:13px}
+  .simulation-fenetre form {gap:5px}
+  .simulation-fenetre .simulation-lignes {gap:5px;padding-bottom:6px;margin-top:3px}
+  .simulation-fenetre .simulation-total {padding-top:4px}
+  .galerie-duel .voute h1 {width:40svh}
+  .galerie-duel .trio {top:49%}
+  .galerie-duel .kanto {--carte:16svh}
+  #energies .passage {bottom:55px}
+  #energies .passage strong {font-size:4.2svh}
+  #energies .passage p {line-height:1.2}
+  #energies .manifeste {font-size:6.4svh;top:49%}
+}
+
+/* En paysage les mêmes éléments se partagent la largeur disponible. */
+@media (orientation:landscape) and (max-width:980px) and (max-height:500px) {
+  .nav.equipee .liaisons {
+    display:grid;grid-template-columns: minmax(0, .87fr) minmax(0, 1.13fr);
+    grid-template-rows:repeat(5,minmax(44px,1fr));align-content:center;
+    padding:calc(var(--nav-h) + 10px) 5vw max(12px,env(safe-area-inset-bottom));gap:0 6vw
+  }
+  .nav.equipee .liaisons>a {grid-column:1;min-height:44px;font-size:clamp(24px,7.8svh,40px)}
+  .nav.equipee .liaisons .offre-mobile {grid-column:2;grid-row:1/6;align-self:center;gap:8px;margin:0;padding:0}
+  .nav.equipee .offre-mobile a {font-size:clamp(12px,1.8vw,15px)}
+  .nav.equipee .offre-mobile img {max-height:32svh;border-radius:10px}
+  .galerie-duel {--format:100svh}
+  .galerie-duel .voute {top:calc(var(--nav-h) + 5px)}
+  .galerie-duel .voute p {display:flex;font-size:10px;letter-spacing:.07em;margin-bottom:4px}
+  .galerie-duel .voute h1 {width:min(50vw,58svh)}
+  .galerie-duel .trio {top:57%}
+  .galerie-duel .kanto {--carte:min(18vw,22svh)}
+  .galerie-duel :is(.acces-kanto,.heures,.descendre) {bottom:max(7px,env(safe-area-inset-bottom));min-height:46px}
+  .galerie-duel .invitation {min-height:46px}
+  .galerie-duel .invitation i {width:38px;height:38px}
+  #energies .passage {left:6%;top:29%;width:32%}
+  #energies .passage small {margin-bottom:9px;padding-top:6px}
+  #energies .passage p {margin-top:9px;font-size:14px}
+  #energies .jalons {top:auto;bottom:max(48px,12svh);transform:none}
+  #energies .manifeste {display:flex;justify-content:space-between;align-items:center;width:92vw;font-size:min(5.1vw,11svh)}
+  #energies .manifeste span+span {margin-top:0}
+  #energies .sous-titre {bottom:4.5%}
+  #energies :is(.guide,.direct) {bottom:max(5px,env(safe-area-inset-bottom))}
+  #collection .index-collection {display:flex;align-items:center;justify-content:space-between;padding-block:4px;gap:6px}
+  #collection .index-collection p {position:static;height:auto;clip-path:none;font-size:clamp(20px,4vw,36px);gap:5px}
+  #collection .index-collection p span {font-size:12px}
+  #collection .index-collection nav {width:auto;gap:2.5vw;margin:0}
+  #collection .index-collection a {font-size:clamp(12px,1.8vw,16px);min-height:44px}
+  #collection .plan,#collection .chapitre:nth-of-type(2) .plan {
+    display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);
+    align-items:center;gap:3vw;padding-block:8px
+  }
+  #collection .chapitre:nth-of-type(2) .satellite {order:0}
+  #collection .chapitre .plan .satellite {width:min(100%,61svh)}
+  #collection .indice {font-size:clamp(60px,22svh,104px)}
+  #collection .achat h2 {font-size:min(5vw,9svh);margin-block:7px}
+  #collection .chapitre:last-of-type .achat h2 {font-size:min(4.5vw,8.5svh)}
+  #collection .resume-produit {font-size:15px;line-height:1.28}
+  #collection .inventaire {margin-top:5px;font-size:13px}
+  #collection .tarif {gap:8px;margin-top:8px;justify-content:space-between}
+  #collection .tarif strong {font-size:clamp(22px,3vw,30px)}
+  #collection .tarif .bouton {font-size:14px;padding:8px 14px;min-height:46px}
+  #collection .fiche-confirmation:empty {min-height:8px}
+  #collection .mode-emploi summary {min-height:44px;padding-block:9px}
+  #collection .fin-collection {margin:0;padding-block:6px 12px;gap:10px}
+  #panier,#confirmation {padding-top:calc(var(--nav-h) + 14px);padding-bottom:22px}
+  #panier .titre-page,.accueil #aide>h2 {font-size:clamp(34px,10svh,50px)}
+  #panier .panier-plein {gap:18px;margin-top:14px}
+  #panier .panier-ligne {padding-block:8px}
+  #panier .panier-nom {font-size:clamp(22px,3.8vw,30px)}
+  #panier .panier-miniature {align-self:center}
+  #panier .panier-resume,#confirmation .panier-resume {padding:16px;gap:8px}
+  .recherche[open] {margin-top:3dvh;max-height:94dvh;padding:14px 20px}
+  .recherche input {margin-block:10px;padding-block:10px}
+}
+
+@media (orientation:landscape) and (min-width:540px) and (max-width:980px) and (max-height:500px) {
+  #panier .panier-ligne {
+    grid-template:"miniature infos quantite total supprimer" auto / clamp(46px,8vw,76px) minmax(0,1fr) auto auto auto;
+    column-gap:clamp(8px,2vw,20px)
+  }
+  .simulation-fenetre[open] {width:min(760px,95vw);padding:clamp(12px,3.2svh,16px) 16px}
+  .simulation-fenetre form {
+    grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);
+    grid-template-areas:"titre sous" "note livraison" "articles total" "articles paiement" "annuler choix";
+    gap:6px 4vw;align-items:center
+  }
+  .simulation-fenetre h2 {grid-area:titre;font-size:clamp(28px,5.6vw,42px)}
+  .simulation-fenetre h2::before {height:5px;margin-bottom:8px}
+  .simulation-fenetre .panier-note {grid-area:note}
+  .simulation-fenetre .simulation-lignes {grid-area:articles;align-self:start;margin-top:4px;gap:6px;padding:0}
+  .simulation-fenetre form>p.simulation-ligne {grid-area:sous}
+  .simulation-fenetre form>p.simulation-ligne+.simulation-ligne {grid-area:livraison}
+  .simulation-fenetre .simulation-total {grid-area:total;padding-top:4px}
+  .simulation-fenetre .panier-montant {font-size:28px}
+  .simulation-fenetre .bouton {grid-area:paiement;min-height:44px}
+  .simulation-fenetre form>.simulation-choix {grid-area:annuler}
+  .simulation-fenetre details {grid-area:choix}
+}
