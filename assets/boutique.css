@@ -2909,11 +2909,11 @@ body > .journee ~ .pied.pied-boutique{
 /* assets/reglages.css */
 /* Réglages des nouvelles interactions. 0 désactive, 1 active. */
 :root {
-  --pointeur:1; --aimant:1; --trainee:1; --inertie:.17; --force:1;
+  --pointeur:1; --aimant:1; --suivi-pointeur:550ms; --maintien-tactile:200ms; --force:1;
   --onde:1; --amplitude:.016;
   --mini-panier:1; --menu-guide:1; --recherche-locale:1; --masquer-nav:1;
-  --retour-nav:400ms; --attente-survol:165ms; --duree-clic:435ms;
-  --duree-trainee:180ms; --duree-onde:850ms;
+  --retour-nav:400ms; --attente-survol:165ms;
+  --duree-onde:850ms;
   --indicateur:1; --verre-flou:16px; --duree-interface:360ms;
   --accent-interface:#ff7044; --papier-interface:#fff5e3; --verre-interface:#0a0c1a;
 }
@@ -3191,53 +3191,43 @@ html:has(.recherche[open]),html.rideau-ouvert{overflow:hidden;overscroll-behavio
 }
 
 /* assets/pointeur.css */
-/* Sans souris active, le navigateur reste intégralement maître du curseur. */
+/* Même disque en exclusion que Zeno Shop. Le conteneur ne reçoit aucun geste. */
+.lx-suiveur {
+  position:fixed;inset:0 auto auto 0;z-index:2147483000;
+  width:0;height:0;pointer-events:none;user-select:none;direction:ltr;
+  contain:size layout style;mix-blend-mode:exclusion;will-change:transform;
+  color:#0a0a0a;transition:opacity .3s,color .4s;
+}
+body>.lx-suiveur.viseur::before,body>.lx-suiveur.viseur::after {content:none}
+.lx-suiveur__disque {
+  position:absolute;top:-24px;left:-24px;display:block;width:48px;height:48px;
+  background:#fff;border-radius:50%;transform:scale(.2);
+  transition:transform .25s ease-in-out,opacity .1s;
+}
+.lx-suiveur.est-lien:not(.est-cache) .lx-suiveur__disque {transform:scale(1)}
+.lx-suiveur.est-icone .lx-suiveur__disque {transform:scale(1.5)}
+.lx-suiveur.est-icone.est-appuye .lx-suiveur__disque {transform:scale(1.4)}
+.lx-suiveur.est-cache .lx-suiveur__disque {transform:scale(0)}
+.lx-suiveur__icone {
+  display:flex;align-items:center;justify-content:center;position:absolute;
+  top:-18px;left:-18px;width:36px;height:36px;opacity:0;color:#0a0a0a;
+  transform:scale(0) rotate(10deg);transition:opacity .4s,transform .3s;
+}
+.lx-suiveur.est-icone .lx-suiveur__icone {opacity:1;transform:scale(1)}
+.lx-suiveur.est-cache .lx-suiveur__icone {opacity:0;transform:scale(0)}
+.lx-suiveur svg {
+  display:block;width:28px;height:28px;fill:none;stroke:currentColor;
+  stroke-width:1.8px;stroke-linecap:round;stroke-linejoin:round;
+}
+@media (prefers-reduced-motion:reduce),(forced-colors:active),print {
+  .lx-suiveur {display:none}
+}
+@media (any-pointer:fine) and (prefers-reduced-motion:no-preference) and (forced-colors:none) {
+  html.souris-active:not(:has(dialog[open])),
+  html.souris-active:not(:has(dialog[open])) body * {cursor:none!important}
+  html.souris-active body :is(input,textarea,select,[contenteditable],iframe) {cursor:auto!important}
+}
 @media (pointer:fine) and (hover:hover) and (prefers-reduced-motion:no-preference) and (forced-colors:none) {
-  html.souris-active,html.souris-active body,html.souris-active body * {cursor:none!important}
-  body>:is(.viseur,.point-souris,.onde-souris,.trace-souris) {
-    position:fixed;inset:0 auto auto 0;z-index:10001;pointer-events:none;
-    user-select:none;box-sizing:border-box;contain:layout style;
-  }
-  body>:is(.viseur,.point-souris,.onde-souris,.trace-souris)[hidden] {display:none}
-  /* Neutralise les anciens réticules compilés dans boutique.css. */
-  body>.viseur[data-sur]::before,body>.viseur[data-sur]::after {content:none}
-  body>.viseur {width:0;height:0;will-change:transform}
-  body>.viseur>span {
-    position:absolute;display:grid;place-items:center;left:-30px;top:-30px;
-    box-sizing:border-box;width:60px;height:60px;border-radius:50%;
-    font:700 13px/1 var(--texte,system-ui);letter-spacing:-.03em;
-    color:#100f18;border:1.75px solid var(--papier-interface,#fff5e3);
-    background-color:transparent;box-shadow:0 0 2px #11142755;
-    transform:scale(.56);transition:transform .28s cubic-bezier(.2,.8,.2,1.18),
-      scale .17s ease-out,opacity .14s,background-color .19s,border-color .2s;
-  }
-  body>.viseur[data-sur=lien] {mix-blend-mode:difference}
-  body>.viseur[data-sur=lien]>span {
-    background-color:var(--papier-interface,#fff5e3);transform:scale(.86);
-  }
-  body>.viseur:is([data-sur=carte],[data-sur=drag])>span {
-    transform:scale(1);background-color:var(--papier-interface,#fff5e3);
-    border-color:transparent;box-shadow:0 3px 22px #0807183d;
-  }
-  body>.viseur[data-sur=drag]>span {background-color:var(--accent-interface,#ff7044)}
-  body>.viseur[data-sur=texte]>span {opacity:0;transform:scale(.18)}
-  body>.viseur[data-appui]>span {scale:.76;transition-duration:.08s}
-  body>.point-souris {
-    z-index:10002;width:6px;height:6px;border-radius:50%;margin:-3px;
-    background:var(--accent-interface,#ff7044);box-shadow:0 0 0 1px #200d2244;
-    will-change:transform;transition:opacity .15s;
-  }
-  body>.point-souris:is([data-sur=carte],[data-sur=drag]) {opacity:0}
-  body>.point-souris[data-sur=texte] {
-    width:2px;height:20px;margin:-10px -1px;border-radius:1px;
-    background:#fff;mix-blend-mode:difference;
-  }
-  body>.onde-souris {
-    width:72px;height:72px;margin:-36px;border-radius:50%;opacity:0;
-    border:1px solid var(--accent-interface,#ff7044);box-shadow:0 0 8px #ff8c5133;
-  }
-  body>.trace-souris {width:192px;height:192px;z-index:10000;mix-blend-mode:screen}
-
   /* Translation indépendante des rotations et changements de taille existants.
      Au départ de la souris, le léger dépassement amortit le retour au centre. */
   body :is(.invitation,.bouton,.liaisons a,.nav-panier,.ouvrir-guide,.nav button) {

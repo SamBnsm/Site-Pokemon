@@ -1,63 +1,35 @@
-/* Souris uniquement. Le script ne modifie ni le focus ni les gestes du site. */
+/* Pointeur Zeno Shop. Les gestes, le défilement et le focus restent natifs. */
 (() => {
   "use strict";
-  const media=matchMedia("(pointer:fine) and (hover:hover) and (prefers-reduced-motion:no-preference) and (forced-colors:none)");
+  const media=matchMedia("(prefers-reduced-motion:no-preference) and (forced-colors:none)");
+  const fin=matchMedia("(any-pointer:fine)");
   const racine=document.documentElement;
   const choix=document.querySelector("#energies .choix");
   const boutons=".invitation,.bouton,.liaisons a,.nav-panier,.ouvrir-guide,.nav button";
-  const exclus="form,input,textarea,select,dialog,[role=dialog],[contenteditable],iframe,:disabled,[aria-disabled=true]";
+  const exclus="input,textarea,select,iframe,dialog,[role=dialog],[contenteditable],:disabled,[aria-disabled=true]";
+  const cartes=".fiche-kanto,.macro-cadre,.inspecter,.panier-miniature,[data-index],[data-cursor-icon]";
   const borner=(v,min,max)=>Math.max(min,Math.min(max,v));
-  const placer=(el,x,y)=>el.style.transform="translate3d("+x.toFixed(2)+"px,"+y.toFixed(2)+"px,0)";
 
   function installer(){
     if(!media.matches)return;
     const css=getComputedStyle(racine);
     const option=(nom,defaut=1)=>parseFloat(css.getPropertyValue("--"+nom).trim()||defaut);
-    const dureeClic=option("duree-clic",435),dureeTrace=option("duree-trainee",180);
-    const curseur=option("pointeur"), aimant=option("aimant"), force=borner(option("force"),0,2);
-    const inertie=borner(option("inertie",.17),.01,1);
+    const curseur=option("pointeur"),aimant=option("aimant"),force=borner(option("force"),0,2);
+    const duree=Math.max(1,option("suivi-pointeur",550));
+    const maintien=Math.max(0,option("maintien-tactile",200));
     const interaction=new AbortController(), options={passive:true,signal:interaction.signal};
-    const creer=(classe,balise="span")=>{
-      const el=document.createElement(balise);
-      el.className=classe;el.setAttribute("aria-hidden","true");el.hidden=true;
-      if(curseur)document.body.append(el);
-      return el;
-    };
-    const anneau=creer("viseur"), point=creer("point-souris"), onde=creer("onde-souris");
-    const disque=document.createElement("span");
-    anneau.append(disque);
+    const outil=document.createElement("div");
+    outil.className="viseur lx-suiveur est-cache";
+    outil.setAttribute("aria-hidden","true");
+    const disque=document.createElement("span"),axe=document.createElement("div");
+    disque.className="lx-suiveur__disque";
+    axe.innerHTML='<span class="lx-suiveur__icone"><svg viewBox="0 0 24 24"><path d="M7 17 17 7M9 7h8v8"/></svg></span>';
+    outil.append(disque,axe);
+    if(curseur)document.body.append(outil);
 
-    // Petit tampon centré sur le pointeur. Le coût reste fixe, même sur écran 4K.
-    const toile=curseur&&option("trainee")?creer("trace-souris","canvas"):null;
-    const ctx=toile?.getContext("2d");
-    const traces=[];
-    if(ctx){
-      toile.width=toile.height=192;
-      const lueur=ctx.createRadialGradient(0,0,0,0,0,1);
-      lueur.addColorStop(0,css.getPropertyValue("--papier-interface").trim()||"#fff5e3");
-      lueur.addColorStop(.24,css.getPropertyValue("--accent-interface").trim()||"#ff7044");
-      lueur.addColorStop(1,"transparent");
-      ctx.fillStyle=lueur;
-    }
-    function tracer(t){
-      const p=traces.at(-1);
-      if(deplace&&p&&Math.hypot(x-p.x,y-p.y)>145)traces.length=0;
-      if(deplace&&(!p||Math.hypot(x-p.x,y-p.y)>2))traces.push({x,y,t});
-      while(traces.length&&(t-traces[0].t>dureeTrace||traces.length>18))traces.shift();
-      if(!traces.length){toile.hidden=true;return}
-      placer(toile,x-96,y-96);
-      ctx.resetTransform();ctx.clearRect(0,0,192,192);
-      for(const p of traces){
-        const vie=1-(t-p.t)/Math.max(1,dureeTrace), taille=3+6*vie;
-        ctx.globalAlpha=vie*vie*.42;
-        ctx.setTransform(taille,0,0,taille,96+p.x-x,96+p.y-y);
-        ctx.fillRect(-1,-1,2,2);
-      }
-      toile.hidden=false;
-    }
-
-    let x,y,ax,ay,dernier=0,frame=0,cible=null,objet=null;
-    let actif=false,lire=false,deplace=false,appui=false,echo;
+    let x=0,y=0,px=0,py=0,x0=0,y0=0,temps=duree,dernier=0,frame=0;
+    let gain=1,gainDepart=1,gainFin=1,tempsGain=500;
+    let actif=false,lire=false,cible=null,objet=null,contact=null,attente=0,finScroll=0;
     function quitter(){
       if(!objet)return;
       delete objet.dataset.survol;
@@ -65,34 +37,35 @@
       objet=null;
     }
     function masquer(){
+      clearTimeout(attente);clearTimeout(finScroll);
       if(frame)cancelAnimationFrame(frame);
-      frame=dernier=0;actif=lire=deplace=appui=false;cible=null;
-      quitter();traces.length=0;
+      frame=dernier=0;actif=lire=false;cible=contact=null;
+      gain=gainFin=gainDepart=1;tempsGain=500;
+      quitter();
       racine.classList.remove("souris-active");
-      anneau.hidden=point.hidden=onde.hidden=true;
-      delete anneau.dataset.sur;delete anneau.dataset.appui;
-      if(toile)toile.hidden=true;
-      echo?.cancel();
+      outil.className="viseur lx-suiveur est-cache";
+      delete outil.dataset.sur;
     }
     function etat(el,volume){
-      if(volume||el.closest(".fiche-kanto,.macro-cadre,.inspecter"))return "carte";
-      if(el.closest("a,button,summary,[role=button]"))return "lien";
+      if(volume||el.closest(cartes))return "carte";
+      if(el.closest("a,button,summary,label,[role=button]"))return "lien";
       if(choix&&!choix.inert&&!choix.hidden&&!choix.closest(".statique")&&
          choix.style.visibility!=="hidden"&&el.closest("#energies .plateau"))return "drag";
-      if(el.closest("img,picture"))return "carte";
-      if(el.closest("p,h1,h2,h3,h4,h5,h6,li,dt,dd,small,blockquote,figcaption"))return "texte";
       return "";
     }
     function lireSurvol(){
       const el=cible||document.elementFromPoint(x,y);
-      if(!el||el.closest(exclus)){masquer();return}
+      if(!el||el.closest(exclus)||document.querySelector("dialog[open]")){masquer();return}
       const volume=el.closest(".volume,.vitrine");
-      const element=volume||(aimant&&force?el.closest(boutons):null);
-      const mode=etat(el,volume), rect=element?.getBoundingClientRect();
+      const element=contact===null?(volume||(aimant&&force?el.closest(boutons):null)):null;
+      const mode=etat(el,volume),rect=element?.getBoundingClientRect();
       if(element!==objet)quitter();
-      if(anneau.dataset.sur!==mode){
-        anneau.dataset.sur=point.dataset.sur=mode;
-        disque.textContent=mode==="carte"?"Voir":mode==="drag"?"Drag":"";
+      if(outil.dataset.sur!==mode){
+        outil.dataset.sur=mode;
+        outil.classList.toggle("est-lien",mode==="lien");
+        outil.classList.toggle("est-icone",mode==="carte");
+        const suivant=mode==="carte"?2:1;
+        if(suivant!==gainFin){gainDepart=gain;gainFin=suivant;tempsGain=0}
       }
       if(!rect?.width||!rect.height)return;
       objet=element;
@@ -113,65 +86,112 @@
       frame=0;
       if(lire){lire=false;lireSurvol()}
       if(!actif||!curseur)return;
-      if(anneau.hidden){
-        ax=x;ay=y;
-        anneau.hidden=point.hidden=false;
-        racine.classList.add("souris-active");
+      // Courbes du site de référence. L'axe de la flèche reste vertical.
+      const dt=dernier?borner(t-dernier,0,64):1000/60;
+      dernier=t;
+      temps=Math.min(duree,temps+dt);
+      const k=temps===duree?1:1-2**(-10*temps/duree);
+      px=x0+(x-x0)*k;py=y0+(y-y0)*k;
+      tempsGain=Math.min(500,tempsGain+dt);
+      gain=gainDepart+(gainFin-gainDepart)*(1-(1-tempsGain/500)**2);
+      const dx=x-px,dy=y-py;
+      const etirement=Math.min(Math.hypot(dx,dy)*.001,.15)*gain;
+      const angle=etirement?Math.atan2(dy,dx)*180/Math.PI:0;
+      outil.style.transform="translate3d("+px.toFixed(2)+"px,"+py.toFixed(2)+"px,0) rotate("+angle.toFixed(2)+"deg) scale("+
+        (1+etirement).toFixed(4)+","+(1-etirement).toFixed(4)+")";
+      axe.style.transform=angle?"rotate("+(-angle).toFixed(2)+"deg)":"";
+      if(outil.classList.contains("est-cache")){
+        outil.classList.remove("est-cache");
+        if(contact===null)racine.classList.add("souris-active");
       }
-      // Lerp normalisé à 60 Hz. Pas de boucle au repos.
-      const k=1-Math.pow(1-inertie,Math.min(50,t-dernier)*.06);
-      ax+=(x-ax)*k;ay+=(y-ay)*k;dernier=t;
-      const enRoute=Math.abs(ax-x)+Math.abs(ay-y)>.3;
-      if(!enRoute){ax=x;ay=y}
-      if(deplace)placer(point,x,y);
-      placer(anneau,ax,ay);
-      if(ctx)tracer(t);
-      deplace=false;
-      if(enRoute||traces.length)demander();
+      if(temps<duree||tempsGain<500)demander();
+      else dernier=0;
     }
-    function survol(e){
-      if(e.pointerType!=="mouse"||document.hidden){masquer();return}
-      x=e.clientX;y=e.clientY;cible=e.target;
-      actif=lire=deplace=true;demander();
+    function placer(e){
+      x=e.clientX;y=e.clientY;
+      if(actif){x0=px;y0=py;temps=0}
+      else {px=x0=x;py=y0=y;temps=duree}
+      cible=contact===null?e.target:null;
+      actif=lire=true;demander();
     }
     function actualiser(){
-      if(!actif)return;
+      if(!actif||contact!==null)return;
       lire=true;cible=null;demander();
     }
-    document.addEventListener("pointermove",survol,options);
-    document.addEventListener("pointerout",e=>e.relatedTarget?actualiser():masquer(),options);
+    function deplacer(e){
+      if(document.hidden)return;
+      if(e.pointerType==="mouse"){
+        if(!fin.matches)return;
+        if(contact!==null)masquer();
+      }else if(contact!==e.pointerId)return;
+      placer(e);
+    }
+    // Une fois le défilement natif engagé, pointercancel peut précéder
+    // la fin du geste. Touch Events fournit alors la suite des positions.
+    const tactile="ontouchstart" in window;
+    function relacher(){
+      outil.classList.remove("est-appuye");
+      attente=setTimeout(masquer,maintien);
+    }
+    if(tactile){
+      document.addEventListener("touchstart",e=>{
+        masquer();
+        if(!curseur||e.touches.length!==1||e.target.closest(exclus))return;
+        contact="doigt";
+        placer(e.touches[0]);
+        outil.classList.add("est-appuye");
+      },options);
+      document.addEventListener("touchmove",e=>{
+        if(contact==="doigt"&&e.touches.length===1)placer(e.touches[0]);
+      },options);
+      document.addEventListener("touchend",()=>{
+        if(contact==="doigt")relacher();
+      },options);
+      document.addEventListener("touchcancel",masquer,options);
+    }
+    document.addEventListener("pointermove",deplacer,options);
+    document.addEventListener("pointerout",e=>{
+      if(e.pointerType==="mouse"&&contact===null){
+        if(e.relatedTarget)actualiser();else masquer();
+      }
+    },options);
     document.addEventListener("pointerdown",e=>{
-      if(e.pointerType!=="mouse"){masquer();return}
-      if(!curseur||e.button!==0||e.target.closest(exclus))return;
-      survol(e);appui=true;anneau.dataset.appui="";
+      if(tactile&&e.pointerType==="touch")return;
+      if(!e.isPrimary){masquer();return}
+      if(e.pointerType!=="mouse"){
+        masquer();
+        if(!curseur||e.target.closest(exclus))return;
+        contact=e.pointerId;
+      }
+      deplacer(e);
+      if(e.button===0)outil.classList.add("est-appuye");
     },options);
     document.addEventListener("pointerup",e=>{
-      if(!appui)return;
-      appui=false;delete anneau.dataset.appui;
-      if(e.target.closest(exclus)||!onde.animate)return;
-      echo?.cancel();
-      onde.style.translate=e.clientX+"px "+e.clientY+"px";onde.hidden=false;
-      echo=onde.animate([{scale:".18",opacity:.8},{scale:"1",opacity:0}],
-        {duration:dureeClic,easing:"cubic-bezier(.15,.55,.3,1)"});
-      echo.onfinish=()=>{onde.hidden=true};
-      actualiser();
+      if(contact==="doigt")return;
+      if(contact===e.pointerId){relacher();return}
+      outil.classList.remove("est-appuye");actualiser();
     },options);
-    for(const nom of ["pointerleave","pointercancel","keydown","visibilitychange"])document.addEventListener(nom,masquer,options);
+    document.addEventListener("pointerleave",e=>{
+      if(e.pointerType==="mouse"&&contact===null)masquer();
+    },options);
+    document.addEventListener("pointercancel",()=>{
+      if(contact!=="doigt")masquer();
+    },options);
+    for(const nom of ["keydown","visibilitychange","contextmenu"])
+      document.addEventListener(nom,masquer,options);
     for(const nom of ["blur","pagehide"])window.addEventListener(nom,masquer,options);
-    // Aucun calcul de cible ni de rectangle à chaque pas de la caméra.
-    // Une souris immobile retrouve la cible réelle quand le mouvement finit.
-    let finScroll=0;
     document.addEventListener("scroll",()=>{
-      if(!actif)return;
-      if(objet)quitter();
-      clearTimeout(finScroll);finScroll=setTimeout(actualiser,95);
+      if(!actif||contact!==null)return;
+      quitter();clearTimeout(finScroll);finScroll=setTimeout(actualiser,95);
     },{...options,capture:true});
-    interaction.signal.addEventListener("abort",()=>clearTimeout(finScroll),{once:true});
-    for(const nom of ["click","toggle","close"])document.addEventListener(nom,actualiser,{...options,capture:true});
-    window.addEventListener("resize",actualiser,options);
+    document.addEventListener("toggle",e=>{
+      if(e.target.matches("dialog[open]"))masquer();else actualiser();
+    },{...options,capture:true});
+    document.addEventListener("click",actualiser,{...options,capture:true});
+    window.addEventListener("resize",masquer,options);
+    fin.addEventListener("change",masquer,options);
     media.addEventListener("change",()=>{
-      interaction.abort();masquer();
-      for(const el of [anneau,point,onde,toile])el?.remove();
+      interaction.abort();masquer();outil.remove();
     },{once:true});
   }
   installer();
