@@ -113,13 +113,13 @@
       if(toile.height!==hauteur)toile.height=hauteur;
     }
     cinema=!!q(".galerie-duel.cinema");
-    dernierePose=-1;
+    dernierePose=-1;toileVide=false;
     position=-2;prevoir();
   }
   // La géométrie est lue au redimensionnement. Une petite avance prépare
   // le bord du studio avant qu'il n'entre à nouveau dans la fenêtre.
   const direct=q(".direct"),distance=1.82;
-  let dernierePose=-1,cinema=false;
+  let dernierePose=-1,cinema=false,toileVide=false;
   // La scène 3D réelle se place dans le même cadre que le film avant
   // son ancre. Les trois cartes prennent le relais du duel.
   function raccorder(y){
@@ -157,7 +157,7 @@
     if(!procheDuStudio(y)){
       if(raf)cancelAnimationFrame(raf);
       raf=0;position=-2;
-      if(h&&w&&!document.hidden)raccorder(y);
+      if(h&&w&&!document.hidden&&(dernierePose!==0||y>=depart))raccorder(y);
       if(!document.hidden)afficherChoix(!apres||calme.matches);
       return;
     }
@@ -318,7 +318,10 @@
     const tour=.215*rappel-.214-.81*ouverture+.615*intro+2.39*courbe(.225,.355,p)+.752*courbe(.33,.56,p)+2.96*courbe(.55,.704,p);
     const pas=Math.min(H*.956,w*(mobile?.273:.267));
     const liste=[];
-    for(let i=courant-7;i<=courant+7;i++){
+    // Au raccord avec le film, seuls les trois modèles de l’éventail sont
+    // dans le champ. Garder toute la rangée pendant les rotations du studio.
+    const rayon=p===0&&!changement?1:7;
+    for(let i=courant-rayon;i<=courant+rayon;i++){
       const n=i-angle,b=Math.abs(n);
       const coeur=1-courbe(0,1,b);
       // L'éventail se déplie à partir du milieu. Le rang de chaque fourreau
@@ -392,7 +395,9 @@
       }
     }
     liste.sort((a,b)=>b.b-a.b);
-    moteur.dessiner(liste,w,h);
+    // Effacer une seule fois après la sortie des cartes à la remontée.
+    if(liste.length||!toileVide)moteur.dessiner(liste,w,h);
+    toileVide=!liste.length;
     if(!ouvrier)section.classList.add("visible");
     const premier=courbe(.828,1,u)*(1-courbe(.005,.108,p));
     afficherChoix(premier>.001);
@@ -530,9 +535,18 @@
   // Amorcer le worker lorsque la galerie est chargée sur grand écran.
   // Le téléphone et les modes économes attendent un geste de navigation.
   const gestes=["wheel","touchstart","pointerdown","keydown","scroll","hashchange"];
-  let preparation=false;
-  function preparer(){
+  const telephone=matchMedia("(max-width:540px), (max-width:980px) and (max-height:500px)");
+  let preparation=false,attente=0;
+  function preparer(e){
     if(preparation)return;
+    // Laisser le début du duel et les premiers gestes au lecteur vidéo.
+    // Les liens directs et les sauts de position gardent la priorité.
+    if(e&&telephone.matches&&!calme.matches&&scrollY<innerHeight*.65&&
+       !location.hash&&!e.target?.closest?.("a,button,input,summary")){
+      if(!attente)attente=setTimeout(preparer,320);
+      return;
+    }
+    clearTimeout(attente);
     preparation=true;
     for(const nom of gestes)removeEventListener(nom,preparer);
     section.classList.add("approche");

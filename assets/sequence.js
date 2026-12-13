@@ -15,8 +15,9 @@
   let charge=false,echec=false,cible=0,demande=-1,projete=false,reflet=-1;
   let etroit=matchMedia("(max-aspect-ratio:1.55)").matches, entree=0, duree=1;
 
-  // Le décodeur travaille hors de la boucle de rendu. Le cache conserve les
-  // groupes courts voisins pour qu'un demi-tour ne nécessite pas de recherche.
+  const telephone=matchMedia("(max-width:540px), (max-width:980px) and (max-height:500px)");
+  // Le premier groupe d’images se termine à 66 Ko. Le décoder dès sa réception,
+  // sans attendre les 2,33 Mo ni faire un second transfert pour le retour.
   let relai=null,preparation=false,adresse=null;
   function natif(){
     preparation=false;
@@ -24,23 +25,47 @@
     if(!film.hasAttribute("src"))film.src=film.dataset.film;
     chercher();
   }
+  async function recevoir(reponse){
+    const taille=Number(reponse.headers.get("Content-Length"));
+    if(!telephone.matches||!reponse.body?.getReader||!Number.isSafeInteger(taille)||
+        taille<4096||taille>8*1024*1024||reponse.headers.has("Content-Encoding")){
+      const source=await reponse.arrayBuffer();
+      essayer(source,source.byteLength);
+      return source;
+    }
+    const source=new Uint8Array(taille),lecture=reponse.body.getReader();
+    let recu=0;
+    try{
+      while(true){
+        const {value,done}=await lecture.read();
+        if(done)break;
+        source.set(value,recu);
+        const avant=recu;
+        recu+=value.byteLength;
+        if(avant<4096&&recu>=4096)essayer(source.buffer,recu);
+        else relai?.alimenter(recu);
+      }
+      if(recu!==taille)throw Error("Fichier incomplet");
+      return source.buffer;
+    }finally{lecture.releaseLock()}
+  }
+  function essayer(source,recu){
+    try{preparerRelai(source,recu)}catch{ /* Format inconnu, utiliser le lecteur natif. */ }
+  }
   async function charger(){
-    if(charge||calme.matches||economiser||echec)return;
+    if(charge||calme.matches||economiser||echec||document.hidden)return;
     charge=true;
     if(!window.VideoDecoder||!window.EncodedVideoChunk||navigator.deviceMemory<4||navigator.hardwareConcurrency<4){
       natif();return;
     }
     preparation=true;
-    // Un seul transfert pour les deux lecteurs. Le lecteur HTML peut prendre
-    // le relais même si le décodage direct n'accepte pas le profil du fichier.
     try{
       const reponse=await fetch(film.dataset.film);
       if(!reponse.ok)throw Error("Vidéo indisponible");
-      const source=await reponse.arrayBuffer();
+      const source=await recevoir(reponse);
       adresse=URL.createObjectURL(new Blob([source],{type:"video/mp4"}));
       film.preload="metadata";film.src=adresse;
-      await preparerRelai(source);
-    }catch{}
+    }catch{relai?.abandon()}
     preparation=false;
     if(!relai)natif();
     else chercher();
@@ -48,7 +73,7 @@
   addEventListener("pagehide",e=>{
     if(!e.persisted&&adresse)URL.revokeObjectURL(adresse);
   });
-  async function preparerRelai(source){
+  function preparerRelai(source,recu){
     const donnees=new DataView(source);
     // Vérifier le format attendu avant d'utiliser l'index. Tout autre
     // montage reste pris en charge par le lecteur HTML standard.
@@ -59,17 +84,20 @@
     if(entete.includes("ctts")||u(tailles+8)||u(tailles+12)!==72||u(absolus+8)!==3)return;
     const options={codec:"avc1.64001f",description:source.slice(config+4,config-4+u(config-4)),
       hardwareAcceleration:"prefer-software",optimizeForLatency:true};
-    if(!(await VideoDecoder.isConfigSupported(options)).supported)return;
     const clefs=new Set(Array.from({length:u(sync+8)},(_,i)=>u(sync+12+4*i)-1));
-    const images=[],memoire=new Map();
-    let pos=u(absolus+12);
+    const groupes=[],memoire=new Map();
+    let pos=u(absolus+12),groupe;
+    if(!clefs.has(0)||pos>recu||pos<absolus+24)return;
     for(let i=0;i<72;i++){
+      if(clefs.has(i))groupe={debut:i,fin:i,octets:pos,images:[]};
       const n=u(tailles+16+4*i);
-      images.push(new EncodedVideoChunk({type:clefs.has(i)?"key":"delta",
-        timestamp:Math.round(1e6*i/cadence),data:new Uint8Array(source,pos,n)}));
-      pos+=n;
+      if(!n||pos+n>source.byteLength)return;
+      groupe.images.push({i,pos,n});
+      pos+=n;groupe.octets=pos;
+      groupe.fin=i;
+      groupes.push(groupe);
     }
-    if(!clefs.has(0)||pos!==source.byteLength)return;
+    if(pos!==source.byteLength)return;
     const toile=document.createElement("canvas");
     toile.className="lecture-duel";toile.width=1280;toile.height=720;
     const ctx=toile.getContext("2d",{alpha:false});
@@ -80,67 +108,77 @@
       if(ferme)return;
       ferme=true;relai=null;nettoyer();toile.remove();
       if(dec.state!=="closed")dec.close();
-      cadre.classList.remove("relai");demande=-1;natif();
+      cadre.classList.remove("relai");demande=reflet=-1;
+      if(!preparation)natif();
     };
+    // Les images restent celles du fichier source. Un groupe ne passe au
+    // décodeur qu'une fois toutes ses données reçues, dans l'ordre H.264.
+    let disponible=-1;
     const dec=new VideoDecoder({error:abandon,output:frame=>{
       const i=Math.round(frame.timestamp*cadence/1e6);
-      if(ferme){frame.close();return}
+      if(ferme||Math.abs(i-voulu)>9){frame.close();return}
       memoire.get(i)?.close();memoire.set(i,frame);
     }});
     dec.configure(options);
     function anticiper(){
       if(lecture||ferme||document.hidden||calme.matches||echec)return;
-      // Deux sens disponibles. Le prochain groupe dans le sens du geste
-      // passe en premier, y compris si le sens change pendant un décodage.
-      let suivant=-1;
-      for(const pas of [0,1,2,-1,3,4,-2,5,6,-3,7,-4]){
-        const i=voulu+pas*sens;
-        if(i>=0&&i<images.length&&!memoire.has(i)){suivant=i;break}
+      // Aux extrémités, remplir d'abord le cache dans le sens du retour.
+      const direction=voulu===71?-1:voulu===0?1:sens;
+      for(const pas of [0,1,-1,2,-2,3,4,-3,5,6,-4,7,-5,8,9,-6]){
+        const i=voulu+pas*direction;
+        if(i<0||i>disponible||memoire.has(i))continue;
+        const lot=groupes[i];
+        lecture=true;
+        try{
+          for(const image of lot.images){
+            image.chunk??=new EncodedVideoChunk({type:image.i===lot.debut?"key":"delta",
+              timestamp:Math.round(1e6*image.i/cadence),data:new Uint8Array(source,image.pos,image.n)});
+            dec.decode(image.chunk);
+          }
+          dec.flush().then(()=>{
+            lecture=false;
+            if(!ferme)montrerPose(Math.min(71,Math.round(cible/fin*71)));
+          }).catch(abandon);
+        }catch{abandon()}
+        break;
       }
-      if(suivant<0)return;
-      let debut=suivant;
-      while(debut>0&&!clefs.has(debut))debut--;
-      lecture=true;
-      try{
-        for(let i=debut;i<images.length;i++){
-          if(i!==debut&&clefs.has(i))break;
-          dec.decode(images[i]);
-        }
-        dec.flush().then(()=>{
-          lecture=false;
-          if(!ferme)montrerPose(voulu);
-        }).catch(abandon);
-      }catch{abandon()}
+    }
+    function alimenter(octets){
+      const avant=disponible;
+      while(disponible<71&&groupes[disponible+1].octets<=octets)
+        disponible=groupes[disponible+1].fin;
+      if(disponible!==avant)montrerPose(Math.min(71,Math.round(cible/fin*71)));
     }
     function montrerPose(n){
-      if(ferme||calme.matches||echec)return;
+      if(ferme||calme.matches||echec||disponible<0||document.hidden)return;
+      n=Math.min(n,disponible);
       if(voulu!==n)sens=Math.sign(n-voulu);
       voulu=n;
-      // Le maximum conservé reste borné, indépendamment du nombre d'allers-retours.
+      // Au plus neuf images de chaque côté, même après de nombreux demi-tours.
       for(const [i,f] of memoire)if(Math.abs(n-i)>9){f.close();memoire.delete(i)}
-      if(cible>0&&actuel!==n&&memoire.has(n)){
+      if(actuel!==n&&memoire.has(n)){
         ctx.drawImage(memoire.get(n),0,0);
         actuel=n;demande=n;
         if(!toile.parentNode){plan.append(toile);cadre.classList.add("relai")}
         toile.dataset.temps=((n+.5)/cadence).toFixed(6);
       }
-      if(actuel===n)fait(cible);
+      if(actuel===n&&cible>0)fait(cible);
       anticiper();
     }
     addEventListener("pagehide",e=>{
       if(!e.persisted){ferme=true;nettoyer();if(dec.state!=="closed")dec.close()}
     });
-    relai=montrerPose;
-    montrerPose(0);
+    relai={montrerPose,alimenter,abandon,toile};
+    alimenter(recu);
   }
 
   // Étendre les couleurs du ciel et du sol hors du cadre en portrait.
   // Le film ne tourne pas et les deux adversaires restent dans le champ.
   function prolonger(){
     if(!c||!etroit||(projete&&!relai&&film.seeking))return;
-    const source=projete?(cadre.querySelector(".lecture-duel")||film):tirage;
     const pose=projete?demande:-2;
     if(reflet===pose || (projete?!relai&&film.readyState<2:!tirage.naturalWidth))return;
+    const source=projete?(relai?.toile||film):tirage;
     c.drawImage(source,0,0,1280,162,0,0,100,80);
     c.drawImage(source,0,558,1280,162,0,80,100,80);
     reflet=pose;
@@ -185,17 +223,18 @@
       projete=oui;
       cadre.classList.toggle("projete",oui);
     }
-    groupe.dataset.rendu=projete?"video":"affiche";
+    const rendu=projete?"video":"affiche";
+    if(groupe.dataset.rendu!==rendu)groupe.dataset.rendu=rendu;
     prolonger();
   }
   function repli(){echec=true;cinematographie(0);fait(0)}
   function chercher(e){
-    if(!charge||preparation||echec||calme.matches||document.hidden)return;
+    if(!charge||echec||calme.matches||document.hidden)return;
     if(relai){
-      if(cible)relai(Math.min(71,Math.round(cible/fin*71)));else fait(0);
+      relai.montrerPose(Math.min(71,Math.round(cible/fin*71)));
       return;
     }
-    if(!Number.isFinite(film.duration))return;
+    if(preparation||!Number.isFinite(film.duration))return;
     const max=Math.max(0,Math.round(film.duration*cadence)-1);
     const n=Math.min(max,Math.round(cible/fin*max));
     if(film.seeking)return;
@@ -264,7 +303,17 @@
   addEventListener("scroll",demander,{passive:true});
   addEventListener("resize",dimensions);
   addEventListener("pageshow",e=>{if(e.persisted||location.hash)dimensions()});
-  // Lancer au geste, sans transfert au chargement du site.
+  // Sur téléphone, amorcer le film après le premier affichage, jamais pendant
+  // le chargement critique. Un geste plus précoce prend immédiatement la main.
+  function amorcer(){
+    if(!telephone.matches||document.hidden||scrollY>0||location.hash&&location.hash!=="#contenu")return;
+    if(/(^|-)2g$/.test(navigator.connection?.effectiveType||""))return;
+    charger();
+  }
+  addEventListener("load",()=>requestAnimationFrame(()=>requestAnimationFrame(amorcer)),{once:true});
+  addEventListener("touchstart",()=>{
+    if(telephone.matches&&scrollY<2)charger();
+  },{passive:true});
   addEventListener("orbite:depart-duel",charger);
   if(tirage.complete)prolonger();
   document.addEventListener("visibilitychange",dimensions);
