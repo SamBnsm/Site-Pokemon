@@ -5,6 +5,7 @@
   const hero=q(".kanto");
   const mouvement=matchMedia("(prefers-reduced-motion:no-preference)");
   const mobile=matchMedia("(max-width:820px)");
+  const telephone=matchMedia("(max-width:540px), (max-width:980px) and (max-height:500px)");
   const nav=q(".nav"),choix=q(".liaisons"),menu=q(".menu-k");
   if(!nav||!choix||!menu)return;
   const liens=tous("a",choix);
@@ -29,8 +30,13 @@
   }
   heures.hidden=false;
   // Les trois paysages se chargent avant d’entrer dans le champ.
+  const duel=q(".galerie-duel.cinema");
   const gestes=["pointerdown","wheel","touchstart","keydown","scroll"];
-  function preparerCiel(){
+  function preparerCiel(e){
+    // Pendant le premier geste le film est opaque. Garder le décodage
+    // du panorama hors de la sortie du titre et des cartes de l'accueil.
+    if(e&&telephone.matches&&mouvement.matches&&duel&&
+       !e.target.closest?.("a,[data-heure]")&&e.type!=="keydown")return;
     for(const nom of gestes)removeEventListener(nom,preparerCiel);
     ciel.classList.add("pret");
   }
@@ -84,7 +90,6 @@
   };
   creerParticules();mobile.addEventListener("change",creerParticules);
   const zones=liens.map(a=>document.getElementById(a.hash.slice(1)));
-  const duel=q(".galerie-duel.cinema");
   let bordFilm=0,derriere=false;
   let seuils=[],seuilLecture=0,taille=0,courant=liens.findIndex(a=>a.hasAttribute("aria-current")),
     frame=0,px=0,py=0,rx=0,ry=0,dernier=0,avant=-5,mesureRequise=true;
@@ -107,7 +112,8 @@
   function animer(t){
     frame=0;
     if(mesureRequise){mesureRequise=false;dimensions()}
-    const y=scrollY;
+    const y=window.positionOrbite?.(t)??scrollY;
+    if(y>taille*1.85&&!ciel.classList.contains("pret"))preparerCiel();
     // Le film est opaque jusqu’au studio. Le panorama sous le film ne
     // nécessite aucun recalcul par image tant que la caméra reste au-dessus.
     const couvert=mouvement.matches&&y<bordFilm;
@@ -172,6 +178,7 @@
   addEventListener("pageshow",e=>{if(e.persisted)mesurerAuRendu()});
   const apparitions=[];
   mouvement.addEventListener("change",()=>{
+    if(!mouvement.matches)preparerCiel();
     creerParticules();
     if(!mouvement.matches){
       for(const el of [panneau,nuage,bandeau,cercle,titre,aura,cielMatin,...orbites,...lettres])el.style.removeProperty("transform");

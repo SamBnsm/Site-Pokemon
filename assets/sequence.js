@@ -169,7 +169,7 @@
         if(!toile.parentNode){plan.append(toile);cadre.classList.add("relai")}
         toile.dataset.temps=((n+.5)/cadence).toFixed(6);
       }
-      if(actuel===n&&cible>0)fait(cible);
+      if(actuel===n&&cible>0)fait(cible,mobile?memoire.get(n):null);
       anticiper();
     }
     addEventListener("pagehide",e=>{
@@ -181,11 +181,13 @@
 
   // Étendre les couleurs du ciel et du sol hors du cadre en portrait.
   // Le film ne tourne pas et les deux adversaires restent dans le champ.
-  function prolonger(){
+  function prolonger(image){
     if(!c||!etroit||(projete&&!relai&&film.seeking))return;
     const pose=projete?demande:-2;
     if(reflet===pose || (projete?!relai&&film.readyState<2:!tirage.naturalWidth))return;
-    const source=projete?(relai?.toile||film):tirage;
+    // Utiliser directement la pose H.264 pour les deux bandes du portrait.
+    // Relire la grande toile fraîchement dessinée peut bloquer le GPU.
+    const source=projete?(image||relai?.toile||film):tirage;
     c.drawImage(source,0,0,1280,162,0,0,100,80);
     c.drawImage(source,0,558,1280,162,0,80,100,80);
     reflet=pose;
@@ -205,6 +207,19 @@
   }
   const noms=cadre.querySelector(".duellistes");
   const plan=cadre.querySelector(".plan-duel");
+  // La teinte reste sous le dégradé et les légendes. Seule son opacité
+  // change, sans repeindre le dégradé à chaque image d'entrée ou de sortie.
+  const voile=document.createElement("div");
+  voile.className="teinte-duel";
+  function calques(){
+    if(telephone.matches){
+      cadre.style.removeProperty("--ombre-duel");
+      plan.after(voile);
+    }else voile.remove();
+    demander();
+  }
+  telephone.addEventListener("change",calques);
+  if(telephone.matches)plan.after(voile);
   const borne=x=>Math.max(0,Math.min(x,1));
   function passage(a,b,t){
     const p=borne((t-a)/(b-a));
@@ -224,7 +239,7 @@
     const zoom=1+.053*passage(.03,.365,t)-.053*passage(.365,.595,t)+.025*passage(.62,.798,t);
     plan.style.transform=zoom===1?"":"translate3d(-50%,-50%,0) scale("+zoom.toFixed(4)+")";
   }
-  function fait(t){
+  function fait(t,image){
     const oui=t>0&&charge&&!calme.matches&&!echec&&(!!relai||film.readyState>=2);
     if(oui!==projete){
       projete=oui;
@@ -232,7 +247,7 @@
     }
     const rendu=projete?"video":"affiche";
     if(groupe.dataset.rendu!==rendu)groupe.dataset.rendu=rendu;
-    prolonger();
+    prolonger(image);
   }
   function repli(){echec=true;cinematographie(0);fait(0)}
   function chercher(e){
@@ -256,7 +271,7 @@
     }
     if(film.readyState>=2)fait(cible);
   }
-  function montrer(){
+  function montrer(instant){
     raf=0;
     if(document.hidden)return;
     if(mesurer){
@@ -271,7 +286,7 @@
       etroit=h>w*.645;
       mesurer=false;dernier=reflet=-1;
     }
-    const y=scrollY;
+    const y=window.positionOrbite?.(instant)??scrollY;
     // Le film est encore entier à l'arrivée des cartes. Son décor laisse
     // ensuite place au ciel pendant la première rotation, sans bord de cadre.
     const avance=(y-entree)/duree;
@@ -279,7 +294,9 @@
     const ombre=calme.matches?0:passage(-1.07,-.12,avance)*.28;
     const a=String(+(1-sortie).toFixed(4));
     const densite=String(+ombre.toFixed(3));
-    if(cadre.style.getPropertyValue("--ombre-duel")!==densite)cadre.style.setProperty("--ombre-duel",densite);
+    if(voile.parentNode){
+      if(voile.style.opacity!==densite)voile.style.opacity=densite;
+    }else if(cadre.style.getPropertyValue("--ombre-duel")!==densite)cadre.style.setProperty("--ombre-duel",densite);
     if(cadre.style.opacity!==a)cadre.style.opacity=a;
     const vue=sortie===1?"hidden":"";
     if(cadre.style.visibility!==vue)cadre.style.visibility=vue;
@@ -303,7 +320,7 @@
   }
   for(const evenement of ["loadedmetadata","loadeddata","seeked","canplay"])film.addEventListener(evenement,chercher);
   film.addEventListener("error",repli);
-  tirage.addEventListener("load",prolonger);
+  tirage.addEventListener("load",()=>prolonger());
   if(window.ResizeObserver){
     const ro=new ResizeObserver(dimensions);ro.observe(groupe);ro.observe(cadre);ro.observe(studio);
   }

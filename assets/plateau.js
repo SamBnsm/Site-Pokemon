@@ -108,7 +108,9 @@
       q("strong",lignes[i]).textContent=nom;q("p",lignes[i]).textContent=texte;
     });
   }
+  let hauteurVue=0;
   function dimensions(e){
+    hauteurVue=innerHeight;
     const largeurScene=scene.clientWidth,hauteurScene=scene.clientHeight;
     if(!largeurScene||!hauteurScene)return;
     const haut=section.getBoundingClientRect().top+scrollY;
@@ -153,7 +155,7 @@
   }
   function procheDuStudio(y){
     return !document.hidden && w>0 && h>0 &&
-      y+Math.max(innerHeight,distance*h)>=depart-96 && y<=depart+course+h+96;
+      y+Math.max(hauteurVue,distance*h)>=depart-96 && y<=depart+course+h+96;
   }
   function afficherChoix(visible){
     if(vue===visible)return;
@@ -307,7 +309,7 @@
   window.addEventListener("blur",recentrer);
   function image(t){
     raf=0;
-    const defilement=scrollY, reduit=calme.matches;
+    const defilement=window.positionOrbite?.(t)??scrollY, reduit=calme.matches;
     if(!procheDuStudio(defilement))return;
     // Une position de défilement donne la même pose dans les deux sens.
     const p=reduit?0:cadrage(clamp((defilement-depart)/course));

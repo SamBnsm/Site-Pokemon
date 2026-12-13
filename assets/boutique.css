@@ -2265,6 +2265,10 @@ body{background:var(--encre-k)}
 
 @media(scripting:enabled) and (max-width:680px){
   .ouverture:not(.approche) .plateau{opacity:0;content-visibility:hidden}
+}
+/* Sur téléphone, collection.js réveille déjà chaque produit séparément.
+   Éviter de recalculer tous les produits quand le studio devient prêt. */
+@media(scripting:enabled) and (540px < width <= 680px) and (height > 500px){
   .ouverture:not(.approche)~#collection .satellite{content-visibility:hidden}
   .ouverture:not(.approche)~#collection *{animation:none!important}
 }
@@ -3246,7 +3250,16 @@ body>.lx-suiveur.viseur::before,body>.lx-suiveur.viseur::after {content:none}
 @media (max-width:540px), (max-width:980px) and (max-height:500px) {
   /* Laisser le zoom et la lecture verticale au navigateur dans la loupe. */
   .loupe,#energies .plateau {touch-action:pan-y pinch-zoom}
-  html.parcours-tactile :is(.galerie-duel,#energies) {touch-action:pinch-zoom;overflow-anchor:none}
+  html.parcours-tactile :is(.galerie-duel,#energies,#collection,#panier,#confirmation,#aide,.pied-boutique) {
+    touch-action:pinch-zoom;overflow-anchor:none
+  }
+  .fond-duel .plan-duel {will-change:transform}
+  @media (prefers-reduced-motion:no-preference) {
+    .kanto.en-vue :is(.couronne,.orbite-lum) {will-change:transform}
+  }
+  .fenetre-duel .teinte-duel {
+    position:absolute;inset:0;pointer-events:none;background:#070516;opacity:0;will-change:opacity
+  }
   /* L’arrivée reste attachée au film entre deux images du moteur 3D. */
   .cinema + #energies .plateau.arrivee {position:fixed;inset:0 auto auto 0}
   #energies.approche:not(.statique) .plateau .affiche {display:none}

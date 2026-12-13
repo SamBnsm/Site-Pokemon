@@ -73,7 +73,7 @@
       if(redimensionne){
         trajet.depart=transposer(trajet.depart,avant);
         trajet.fin=y;
-        const p=progression(trajet.temps/trajet.duree,trajet.film);
+        const p=progression(trajet.temps/trajet.duree,trajet);
         pose(trajet.depart+(y-trajet.depart)*p);
       }else if(Math.abs(y-trajet.fin)>1){
         const reste=Math.max(180,trajet.duree-trajet.temps);
@@ -90,14 +90,19 @@
     if(raf)cancelAnimationFrame(raf);
     raf=0;trajet=null;
   }
-  function pose(y){
+  // Les rappels d'une même image reçoivent le même horodatage. Relire
+  // scrollY après chaque transformation force une mise en page synchrone.
+  let instant=-1;
+  window.positionOrbite=t=>t===instant?dernier:scrollY;
+  function pose(y,t=-1){
     scrollTo({top:y,behavior:"instant"});
     dernier=scrollY;
+    instant=telephone.matches?t:-1;
   }
   // Rampe courte puis vitesse constante pour tenir la cadence du film.
-  function progression(t,film){
-    if(!film)return t*t*(3-2*t);
-    const r=.064;
+  function progression(t,v){
+    if(!v.film)return v.tactile?1-(1-t)**3:t*t*(3-2*t);
+    const r=v.tactile?.026:.064;
     return t<r?t*t/(2*r*(1-r)):t>1-r?1-(1-t)**2/(2*r*(1-r)):(t-r/2)/(1-r);
   }
   function tracer(t){
@@ -106,6 +111,7 @@
     const v=trajet;
     if(!v)return;
     let dt=Math.max(0,Math.min(70,t-v.avant));
+    if(v.tactile&&!v.temps)dt=Math.max(dt,12);
     // Laisser respirer un décodeur occupé. Ne jamais bloquer sur un fichier
     // absent ou un appareil qui utilise l'affiche de secours.
     if(v.film&&filmDuel.seeking&&!filmDuel.parentElement.querySelector(".lecture-duel")&&!filmDuel.error){
@@ -122,16 +128,18 @@
     // Après une image coûteuse, ne pas rattraper tout le temps perdu d'un
     // seul coup. Le duel garde ses poses et le studio sa courbe de mouvement.
     const pas=dt*v.vitesse;
-    v.temps+=v.tactile?Math.min(pas,v.film?46:36):pas;
+    // Un passage tactile complet conserve les 72 poses du duel, même
+    // si le navigateur a pris du retard ou si un second geste accélère.
+    v.temps+=v.tactile?Math.min(pas,v.film?33:36):pas;
     if(v.temps>=v.duree){
-      trajet=null;pose(v.fin);
+      trajet=null;pose(v.fin,t);
       derniereFin=performance.now();dernierSens=v.sens;
       v.suite?.();
       if(v.suivant&&!trajet)avancer(v.sens,false,true);
       return;
     }
-    const p=progression(v.temps/v.duree,v.film);
-    pose(v.depart+(v.fin-v.depart)*p);
+    const p=progression(v.temps/v.duree,v);
+    pose(v.depart+(v.fin-v.depart)*p,t);
     raf=requestAnimationFrame(tracer);
   }
   function aller(cible,sens,suite=null,tactile=false){
@@ -142,8 +150,8 @@
     const h=Math.max(1,scenes[1].a);
     const film=depart<=h+2&&fin<=h+2;
     if(film)dispatchEvent(new Event("orbite:depart-duel"));
-    const temps=film?Math.max(250,3850*ecart/h):
-      tactile?Math.min(690,Math.max(235,565*Math.sqrt(ecart/innerHeight))):
+    const temps=film?(tactile?Math.max(105,2450*ecart/h):Math.max(250,3850*ecart/h)):
+      tactile?Math.min(320,Math.max(100,265*Math.sqrt(ecart/innerHeight))):
       Math.min(1150,Math.max(320,815*Math.sqrt(ecart/innerHeight)));
     trajet={nom:cible.nom,lecture:cible.lecture,tactile,depart,fin,sens,film,suite,temps:0,duree:temps,retard:0,image:-1,recherche:performance.now(),avant:performance.now(),allure:1,vitesse:1};
     dir=sens;
@@ -223,8 +231,8 @@
     if(Math.abs(e.deltaY)<1&&e.deltaMode===0&&trajet){e.preventDefault();return}
     if(avancer(Math.sign(e.deltaY),suite))e.preventDefault();
   },{passive:false});
-  // Un seul axe et une seule action par contact. Sur téléphone, le navigateur
-  // peut envoyer directement touchend pour un petit mouvement sur une carte.
+  // Un seul axe et une seule action par contact. Certains navigateurs
+  // envoient pointermove puis touchend sans le moindre touchmove.
   addEventListener("touchstart",e=>{
     const p=e.touches[0];
     doigt=null;
@@ -234,13 +242,14 @@
     doigt={x:p.clientX,y:p.clientY,id:p.identifier,actif:false,mobile,cartes};
   },{passive:true});
   function balayer(e,p){
-    if(!doigt||!p||doigt.id!==p.identifier||zoom())return;
+    if(!doigt||!p||zoom())return;
+    if(e.type!=="pointermove"&&doigt.id!==p.identifier)return;
     if(doigt.actif){if(e.cancelable)e.preventDefault();return}
     const dx=doigt.x-p.clientX,dy=doigt.y-p.clientY,x=Math.abs(dx),y=Math.abs(dy);
     if(!doigt.mobile){
       if(!e.cancelable||x>y||y<5)return;
     }else if(x>y){
-      if(x<12)return;
+      if(x<9)return;
       if(!doigt.cartes||x<y*1.15||trajet||!libre()){doigt=null;return}
       const choix=studio.querySelector(".choix");
       if(choix.inert||!studio.matches(".visible:not(.statique)")||choix.closest(".arrivee")){doigt=null;return}
@@ -248,14 +257,16 @@
       if(e.cancelable)e.preventDefault();
       choix.querySelector(dx>0?".suite":".recul").click();
       return;
-    }else if(y<8)return;
+    }else if(reduit.matches||y<2||y<x*1.12)return;
     doigt.actif=avancer(Math.sign(dy),false,doigt.mobile);
     if(!doigt.actif){doigt=null;return}
     if(e.cancelable)e.preventDefault();
   }
+  addEventListener("pointermove",e=>{
+    if(e.pointerType==="touch"&&e.isPrimary&&doigt?.mobile&&!doigt.actif)balayer(e,e);
+  },{passive:false});
   addEventListener("touchmove",e=>{
     if(e.touches.length!==1){doigt=null;return}
-    if(doigt?.mobile&&!doigt.actif&&!e.cancelable){doigt=null;return}
     balayer(e,e.touches[0]);
   },{passive:false});
   addEventListener("touchend",e=>{

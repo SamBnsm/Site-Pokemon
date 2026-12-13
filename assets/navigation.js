@@ -22,11 +22,13 @@
   // au clavier ou à la fin du geste, les commandes reviennent.
   let y=0,origine=0,demande=0;
   function montrer(){
-    clearTimeout(retour);nav.classList.remove("effacee");origine=y;
+    clearTimeout(retour);
+    if(nav.classList.contains("effacee"))nav.classList.remove("effacee");
+    origine=y;
   }
-  function position(){
+  function position(t){
     demande=0;
-    const precedent=y;y=scrollY;
+    const precedent=y;y=window.positionOrbite?.(t)??scrollY;
     if(calme.matches||y<85||y<precedent||rideau||panneau||nav.classList.contains("apercu-ouvert")){
       montrer();return;
     }
@@ -34,7 +36,7 @@
       montrer();return;
     }
     if(y-origine<24)return;
-    nav.classList.add("effacee");
+    if(!nav.classList.contains("effacee"))nav.classList.add("effacee");
     clearTimeout(retour);retour=setTimeout(montrer,attenteRetour);
   }
   if(options["masquer-nav"]){
