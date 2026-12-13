@@ -1,0 +1,71 @@
+{
+  "collection": "Orbite",
+  "devise": "EUR",
+  "produits": [
+    {
+      "reference": "ARC-01",
+      "slug": "socle-arc",
+      "nom": "Socle Arc",
+      "usage": "Exposer",
+      "description": "Une carte à la verticale, portée par un arc translucide.",
+      "prixCentimes": 1800,
+      "image": "/Site-Pokemon/assets/arc-studio.svg",
+      "propose": "1 socle",
+      "illustration": "Carte non incluse",
+      "detail": {
+        "titre": "La fente",
+        "texte": "Glissez la carte dans la fente. Son bord inférieur reste visible à travers l’arc translucide.",
+        "vue": "detail",
+        "alt": "Vue rapprochée du Socle Arc : le bas de la carte descend dans la fente du pied et reste visible à travers la matière translucide."
+      }
+    },
+    {
+      "reference": "HAL-01",
+      "slug": "etui-halo",
+      "nom": "Étui Halo",
+      "usage": "Transporter",
+      "description": "Un étui individuel pour emporter sa carte favorite.",
+      "prixCentimes": 1200,
+      "image": "/Site-Pokemon/assets/halo-studio.svg",
+      "propose": "1 étui",
+      "illustration": "Carte non incluse",
+      "detail": {
+        "titre": "L’ouverture",
+        "texte": "Insérez la carte par le haut. L’encoche laisse le bord de la carte accessible pour la retirer.",
+        "vue": "detail",
+        "alt": "Vue rapprochée de l’Étui Halo : la carte dépasse de l’ouverture du haut, au-dessus d’une encoche arrondie."
+      }
+    },
+    {
+      "reference": "ORB-01",
+      "slug": "classeur-orbite",
+      "nom": "Classeur Orbite",
+      "usage": "Ranger",
+      "description": "Les cartes d’une même collection, réunies dans un classeur.",
+      "prixCentimes": 3200,
+      "image": "/Site-Pokemon/assets/classeur-studio.svg",
+      "propose": "1 classeur",
+      "illustration": "Cartes non incluses",
+      "detail": {
+        "titre": "Les pochettes",
+        "texte": "La page illustrée présente neuf pochettes. Glissez une carte dans chacune par le haut.",
+        "vue": "detail",
+        "alt": "Vue rapprochée du Classeur Orbite : les pochettes du haut de la page, garnies de cartes, près des anneaux."
+      }
+    }
+  ],
+  "aConfirmer": [
+    "Compatibilité avec vos cartes et leurs protections",
+    "Disponibilité",
+    "Livraison"
+  ],
+  "notePrix": "Les prix affichés sont ceux de la maquette.",
+  "notePanier": "Votre panier est conservé sur cet appareil.",
+  "noteLivraison": "Frais de livraison à confirmer",
+  "notePaiement": "Simulation locale. Aucun encaissement.",
+  "paiement": {
+    "simulation": true,
+    "livraisonCentimes": 490,
+    "libelleLivraison": "Livraison de test"
+  }
+}

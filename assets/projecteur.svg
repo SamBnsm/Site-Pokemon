@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="260" viewBox="0 0 800 260">
+  <defs>
+    <linearGradient id="chrome">
+      <stop stop-color="#000108"/>
+      <stop offset=".018" stop-color="#effaff"/>
+      <stop offset=".027" stop-color="#7b8896"/>
+      <stop offset=".038" stop-color="#111621"/>
+      <stop offset=".069" stop-color="#000308"/>
+      <stop offset=".079" stop-color="#515561"/>
+      <stop offset=".089" stop-color="#f8ffff"/>
+      <stop offset=".116" stop-color="#fff"/>
+      <stop offset=".12" stop-color="#c1ccda"/>
+      <stop offset=".157" stop-color="#51596a"/>
+      <stop offset=".165" stop-color="#121622"/>
+      <stop offset=".185" stop-color="#090d16"/>
+      <stop offset=".205" stop-color="#bdcddd"/>
+      <stop offset=".209" stop-color="#eefbff"/>
+      <stop offset=".216" stop-color="#2a3241"/>
+      <stop offset=".245" stop-color="#121620"/>
+      <stop offset=".344" stop-color="#030409"/>
+      <stop offset=".49" stop-color="#323846"/>
+      <stop offset=".492" stop-color="#060710"/>
+      <stop offset=".563" stop-color="#141720"/>
+      <stop offset=".652" stop-color="#05080e"/>
+      <stop offset=".666" stop-color="#b3becf"/>
+      <stop offset=".67" stop-color="#ebfbff"/>
+      <stop offset=".676" stop-color="#525a66"/>
+      <stop offset=".715" stop-color="#181c25"/>
+      <stop offset=".721" stop-color="#05080c"/>
+      <stop offset=".81" stop-color="#010308"/>
+      <stop offset=".864" stop-color="#7f8795"/>
+      <stop offset=".875" stop-color="#fff"/>
+      <stop offset=".889" stop-color="#c3cfdc"/>
+      <stop offset=".894" stop-color="#141b25"/>
+      <stop offset=".927" stop-color="#070911"/>
+      <stop offset=".976" stop-color="#4f5c69"/>
+      <stop offset=".986" stop-color="#fbffff"/>
+      <stop offset="1" stop-color="#060611"/>
+    </linearGradient>
+    <linearGradient id="biseau" x2=".96" y2=".24">
+      <stop stop-color="#414652"/>
+      <stop offset=".08" stop-color="#e7f2ff"/>
+      <stop offset=".16" stop-color="#818f9e"/>
+      <stop offset=".34" stop-color="#3e424b"/>
+      <stop offset=".43" stop-color="#eaf7ff"/>
+      <stop offset=".62" stop-color="#596575"/>
+      <stop offset=".74" stop-color="#252a33"/>
+      <stop offset=".88" stop-color="#d5dde5"/>
+      <stop offset="1" stop-color="#343c48"/>
+    </linearGradient>
+    <radialGradient id="verre">
+      <stop stop-color="#778a98"/>
+      <stop offset=".44" stop-color="#445466"/>
+      <stop offset=".7" stop-color="#232732"/>
+      <stop offset=".91" stop-color="#060810"/>
+      <stop offset="1" stop-color="#444c5b"/>
+    </radialGradient>
+    <radialGradient id="lueur">
+      <stop stop-color="#e2f5ff" stop-opacity="0"/>
+      <stop offset=".38" stop-color="#ddf0ff" stop-opacity=".12"/>
+      <stop offset=".72" stop-color="#b6daff" stop-opacity=".28"/>
+      <stop offset=".84" stop-color="#eeffff"/>
+      <stop offset=".9" stop-color="#faffff"/>
+      <stop offset="1" stop-color="#d8efff" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="eclat">
+      <stop stop-color="#fff"/>
+      <stop offset=".22" stop-color="#f6fcff" stop-opacity=".9"/>
+      <stop offset="1" stop-color="#d5faff" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="tresse" width="21" height="28" patternUnits="userSpaceOnUse" patternTransform="rotate(32)">
+      <rect width="21" height="28" fill="#060911"/>
+      <path d="M0 0h10v13H0zM11 14h10v13H11z" fill="#212736"/>
+    </pattern>
+    <path id="joint" d="M30 90a370 73 0 0 0 740 0" fill="none"/>
+  </defs>
+  <!-- Fond, bagues usinées et corps poli -->
+  <ellipse cx="400" cy="169" rx="341" ry="69" fill="#080911" stroke="url(#chrome)" stroke-width="3"/>
+  <ellipse cx="400" cy="160" rx="354" ry="71" fill="url(#chrome)" stroke="#05060c" stroke-width="4"/>
+  <ellipse cx="400" cy="153" rx="358" ry="71" fill="#03050b" stroke="url(#biseau)" stroke-width="2"/>
+  <path d="M30 90v54a370 73 0 0 0 740 0V90Z" fill="url(#chrome)" stroke="#040710" stroke-width="2"/>
+  <use href="#joint" y="52" stroke="url(#biseau)" stroke-width="4"/>
+  <use href="#joint" y="48" stroke="#010209" stroke-width="4"/>
+  <use href="#joint" y="43" stroke="#c4d2e3" stroke-opacity=".5" stroke-width="1.5"/>
+  <use href="#joint" y="37" stroke="#00020a" stroke-width="8" stroke-opacity=".45"/>
+  <use href="#joint" y="32" stroke="#fff" stroke-opacity=".2"/>
+  <use href="#joint" y="22" stroke="#03060d" stroke-width="10" stroke-opacity=".4"/>
+  <use href="#joint" y="17" stroke="url(#biseau)" stroke-width="2"/>
+  <use href="#joint" y="13" stroke="#02040b" stroke-width="5"/>
+  <use href="#joint" y="9" stroke="#b3c7d6" stroke-opacity=".65" stroke-width="2"/>
+  <use href="#joint" y="4" stroke="#02040b" stroke-width="5"/>
+  <path d="M31 94a369 73 0 0 0 738 0" stroke="#edfbff" stroke-width="2.5" fill="none"/>
+  <!-- L'usinage et les LED sont dessinés à plat avant projection. -->
+  <g transform="translate(400 90) scale(1 .1973)">
+    <circle r="371" fill="url(#biseau)" stroke="#161c27" stroke-width="5"/>
+    <circle r="363" fill="#0a0c11" stroke="#feffff" stroke-width="4"/>
+    <circle r="353" fill="url(#verre)" stroke="url(#chrome)" stroke-width="11"/>
+    <circle r="337" fill="none" stroke="#080b12" stroke-width="12" stroke-dasharray="3.3 5.52"/>
+    <circle r="322" fill="#060913" stroke="url(#biseau)" stroke-width="10"/>
+    <circle r="305" fill="#f3faff" stroke="#080c12" stroke-width="7"/>
+    <circle r="255" fill="#060a13" stroke="#def5ff" stroke-width="6"/>
+    <circle r="233" fill="url(#biseau)" stroke="#e1edef" stroke-width="6"/>
+    <circle r="218" fill="url(#tresse)" stroke="#11141c" stroke-width="7"/>
+    <circle r="193" fill="none" stroke="url(#chrome)" stroke-width="8"/>
+    <circle r="142" fill="url(#verre)" stroke="url(#biseau)" stroke-width="9"/>
+    <circle r="114" fill="none" stroke="#f6fbff" stroke-width="10" stroke-dasharray="104 15.38" transform="rotate(18)"/>
+    <circle r="86" fill="url(#chrome)" stroke="#0f1822" stroke-width="8"/>
+    <circle r="70" fill="url(#verre)" stroke="#c2d4e5" stroke-width="3"/>
+    <circle r="341" fill="url(#lueur)"/>
+    <circle r="278" fill="none" stroke="#fff" stroke-width="48"/>
+    <circle r="350" fill="none" stroke="#fff" stroke-width="8" stroke-dasharray="148 126.89" transform="rotate(17)"/>
+  </g>
+  <ellipse cx="570" cy="46" rx="163" ry="39" fill="url(#eclat)" opacity=".74"/>
+  <ellipse cx="219" cy="132" rx="172" ry="48" fill="url(#eclat)" opacity=".81"/>
+  <ellipse cx="220" cy="133" rx="202" ry="3" fill="url(#eclat)"/>
+  <ellipse cx="402" cy="191" rx="66" ry="7" fill="#050610"/>
+  <path d="M382 191h36" stroke="#fff" stroke-width="3.5" stroke-linecap="round"/>
+</svg>
