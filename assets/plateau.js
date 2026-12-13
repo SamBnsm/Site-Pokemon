@@ -3,6 +3,7 @@
   "use strict";
   const q=(s,p=document)=>p.querySelector(s), section=q(".ouverture");
   if(!section)return;
+  const telephone=matchMedia("(max-width:540px), (max-width:980px) and (max-height:500px)");
   const scene=q(".plateau"), choix=q(".choix"), titre=q(".focus-article"),
     feu=q(".fournaise"), poudre=q(".poudre"), halo=q(".halo-sol"), mot=q(".manifeste"),
     lignes=[...section.querySelectorAll(".passage")], index=q(".jalons"), guide=q(".guide"),
@@ -127,7 +128,9 @@
     const u=passe?clamp(1+(y-depart)/(distance*h)):1;
     const approche=passe&&u<1&&u>0;
     if(approche||dernierePose!==u){
-      scene.classList.toggle("arrivee",approche);
+      // L’ancre est arrondie au pixel par le navigateur. Une fraction de pixel
+      // ne doit pas laisser les flèches et les cartes sous pointer-events:none.
+      scene.classList.toggle("arrivee",approche&&(!telephone.matches||y<depart-1));
       scene.style.transform=approche?"translate3d(0,"+(y-depart)+"px,0)":"";
       op(direct,courbe(.828,1,u));
       if(direct.inert!==(u<.975))direct.inert=u<.975;
@@ -213,15 +216,23 @@
       e.preventDefault();consulter(selection+(e.key==="ArrowRight"?1:-1));
     }
   });
-  // Un glissement horizontal volontaire sur le recto complète les deux boutons.
-  agrandi.addEventListener("touchstart",e=>{contact=e.touches.length===1?e.touches[0]:null},{passive:true});
-  agrandi.addEventListener("touchcancel",()=>{contact=null},{passive:true});
-  agrandi.addEventListener("touchend",e=>{
-    const debut=contact;contact=null;
-    if(!debut||e.touches.length||!dialogue.open)return;
-    const fin=e.changedTouches[0], dx=fin.clientX-debut.clientX;
-    if(Math.abs(dx)>Math.max(46,Math.abs(fin.clientY-debut.clientY)*1.6))consulter(selection-Math.sign(dx));
+  // Sur téléphone toute la fiche agrandie répond, boutons et zoom exceptés.
+  dialogue.addEventListener("touchstart",e=>{
+    contact=null;
+    if(e.touches.length!==1||e.target.closest("button")||
+       (!telephone.matches&&e.target!==agrandi)||window.visualViewport?.scale>1.01)return;
+    const p=e.touches[0];
+    contact={x:p.clientX,y:p.clientY,id:p.identifier};
   },{passive:true});
+  dialogue.addEventListener("touchcancel",()=>{contact=null},{passive:true});
+  dialogue.addEventListener("touchend",e=>{
+    const debut=contact;contact=null;
+    if(!debut||e.touches.length||!dialogue.open||window.visualViewport?.scale>1.01)return;
+    const fin=e.changedTouches[0],dx=fin.clientX-debut.x,dy=fin.clientY-debut.y;
+    if(fin.identifier!==debut.id||Math.abs(dx)<Math.max(telephone.matches?12:46,Math.abs(dy)*(telephone.matches?1.15:1.6)))return;
+    if(e.cancelable)e.preventDefault();
+    consulter(selection-Math.sign(dx));
+  },{passive:false});
   // Après un balayage, certains navigateurs absorbent le clic tactile suivant.
   // Valider un appui bref au relâchement sur la commande, une seule fois.
   let appui=null;
@@ -320,7 +331,7 @@
     const liste=[];
     // Au raccord avec le film, seuls les trois modèles de l’éventail sont
     // dans le champ. Garder toute la rangée pendant les rotations du studio.
-    const rayon=p===0&&!changement?1:7;
+    const rayon=p===0?(!changement?1:telephone.matches?2:7):7;
     for(let i=courant-rayon;i<=courant+rayon;i++){
       const n=i-angle,b=Math.abs(n);
       const coeur=1-courbe(0,1,b);
@@ -535,27 +546,31 @@
   // Amorcer le worker lorsque la galerie est chargée sur grand écran.
   // Le téléphone et les modes économes attendent un geste de navigation.
   const gestes=["wheel","touchstart","pointerdown","keydown","scroll","hashchange"];
-  const telephone=matchMedia("(max-width:540px), (max-width:980px) and (max-height:500px)");
+  const auDepart=()=>!location.hash||location.hash==="#contenu"||(telephone.matches&&location.hash==="#duel");
   let preparation=false,attente=0;
   function preparer(e){
     if(preparation)return;
     // Laisser le début du duel et les premiers gestes au lecteur vidéo.
     // Les liens directs et les sauts de position gardent la priorité.
-    if(e&&telephone.matches&&!calme.matches&&scrollY<innerHeight*.65&&
-       !location.hash&&!e.target?.closest?.("a,button,input,summary")){
+    const debut=telephone.matches&&!calme.matches&&scrollY<innerHeight*.65&&auDepart();
+    if(e&&debut&&!e.target?.closest?.("a,[data-heure],input,summary")){
       if(!attente)attente=setTimeout(preparer,320);
       return;
     }
     clearTimeout(attente);
     preparation=true;
     for(const nom of gestes)removeEventListener(nom,preparer);
-    section.classList.add("approche");
+    // Ne pas réveiller tous les calques du studio pendant la même image
+    // que la lecture de la texture des cartes.
+    const approcher=()=>section.classList.add("approche");
+    if(debut)requestAnimationFrame(()=>requestAnimationFrame(approcher));
+    else approcher();
     anneaux=creerAnneaux();
     planche.src="/Site-Pokemon/assets/energies.svg";
     // Le rendu des cartes ne dépend pas des polices de la page.
     planche.decode().then(()=>lancer()).catch(afficheSeule);
   }
-  if(location.hash && location.hash!=="#contenu")preparer();
+  if(!auDepart())preparer();
   else {
     for(const nom of gestes)addEventListener(nom,preparer,{passive:true});
     addEventListener("pageshow",e=>{if(e.persisted&&scrollY>0)preparer()});

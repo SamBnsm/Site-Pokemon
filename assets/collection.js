@@ -68,14 +68,23 @@
   }
   // Les trois titres et les prix sont déjà dans le document. Ne construire
   // les plans animés qu’une fois le visiteur à trois écrans du premier objet.
-  if (!("IntersectionObserver" in window) || location.hash) decorer();
+  const differe=matchMedia("(max-width:540px), (max-width:980px) and (max-height:500px)").matches;
+  const debut=differe&&["#duel","#contenu"].includes(location.hash);
+  if (!("IntersectionObserver" in window) || (location.hash&&!debut)) decorer();
   else {
+    // Sur téléphone, ne pas démarrer les effets des produits pendant le duel.
+    // Un lien direct vers le panier ou l’aide peut sauter toute la collection.
+    if(differe)collection.classList.add("differee");
     const approche=new IntersectionObserver(entrees=>{
       if(!entrees.some(e=>e.isIntersecting))return;
       approche.disconnect();
+      collection.classList.remove("differee");
       decorer();
     },{rootMargin:"2300px 0px"});
     approche.observe(collection);
+    if(differe){
+      for(const zone of document.querySelectorAll("#panier,#aide"))approche.observe(zone);
+    }
   }
   for (const objet of objets) {
     const annonce = objet.querySelector("[data-panier-confirmation]");

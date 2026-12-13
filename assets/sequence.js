@@ -55,7 +55,8 @@
   async function charger(){
     if(charge||calme.matches||economiser||echec||document.hidden)return;
     charge=true;
-    if(!window.VideoDecoder||!window.EncodedVideoChunk||navigator.deviceMemory<4||navigator.hardwareConcurrency<4){
+    if(!window.VideoDecoder||!window.EncodedVideoChunk||
+       (!telephone.matches&&(navigator.deviceMemory<4||navigator.hardwareConcurrency<4))){
       natif();return;
     }
     preparation=true;
@@ -82,8 +83,9 @@
     const bloc=k=>{const i=entete.indexOf(k);if(i<4)throw Error(k);return i};
     const config=bloc("avcC"), tailles=bloc("stsz"), absolus=bloc("stco"), sync=bloc("stss");
     if(entete.includes("ctts")||u(tailles+8)||u(tailles+12)!==72||u(absolus+8)!==3)return;
+    const mobile=telephone.matches;
     const options={codec:"avc1.64001f",description:source.slice(config+4,config-4+u(config-4)),
-      hardwareAcceleration:"prefer-software",optimizeForLatency:true};
+      hardwareAcceleration:mobile?"no-preference":"prefer-software",optimizeForLatency:true};
     const clefs=new Set(Array.from({length:u(sync+8)},(_,i)=>u(sync+12+4*i)-1));
     const groupes=[],memoire=new Map();
     let pos=u(absolus+12),groupe;
@@ -98,6 +100,10 @@
       groupes.push(groupe);
     }
     if(pos!==source.byteLength)return;
+    // Conserver les groupes H.264 entiers sur mobile. Couper un groupe en
+    // bord de cache oblige à redécoder les mêmes images à la pose suivante.
+    const voisinage=mobile?[0,1,-1,2,-2,3,4,-3]:[0,1,-1,2,-2,3,4,-3,5,6,-4,7,-5,8,9,-6];
+    const horsCache=(i,n)=>mobile?groupes[i].fin<n-4||groupes[i].debut>n+4:Math.abs(i-n)>9;
     const toile=document.createElement("canvas");
     toile.className="lecture-duel";toile.width=1280;toile.height=720;
     const ctx=toile.getContext("2d",{alpha:false});
@@ -116,7 +122,7 @@
     let disponible=-1;
     const dec=new VideoDecoder({error:abandon,output:frame=>{
       const i=Math.round(frame.timestamp*cadence/1e6);
-      if(ferme||Math.abs(i-voulu)>9){frame.close();return}
+      if(ferme||!groupes[i]||horsCache(i,voulu)){frame.close();return}
       memoire.get(i)?.close();memoire.set(i,frame);
     }});
     dec.configure(options);
@@ -124,7 +130,7 @@
       if(lecture||ferme||document.hidden||calme.matches||echec)return;
       // Aux extrémités, remplir d'abord le cache dans le sens du retour.
       const direction=voulu===71?-1:voulu===0?1:sens;
-      for(const pas of [0,1,-1,2,-2,3,4,-3,5,6,-4,7,-5,8,9,-6]){
+      for(const pas of voisinage){
         const i=voulu+pas*direction;
         if(i<0||i>disponible||memoire.has(i))continue;
         const lot=groupes[i];
@@ -152,10 +158,11 @@
     function montrerPose(n){
       if(ferme||calme.matches||echec||disponible<0||document.hidden)return;
       n=Math.min(n,disponible);
-      if(voulu!==n)sens=Math.sign(n-voulu);
-      voulu=n;
-      // Au plus neuf images de chaque côté, même après de nombreux demi-tours.
-      for(const [i,f] of memoire)if(Math.abs(n-i)>9){f.close();memoire.delete(i)}
+      if(voulu!==n){
+        sens=Math.sign(n-voulu);
+        voulu=n;
+        for(const [i,f] of memoire)if(horsCache(i,n)){f.close();memoire.delete(i)}
+      }
       if(actuel!==n&&memoire.has(n)){
         ctx.drawImage(memoire.get(n),0,0);
         actuel=n;demande=n;

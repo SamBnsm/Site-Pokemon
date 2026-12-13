@@ -5,13 +5,15 @@
   const q=s=>document.querySelector(s), studio=q("#energies"), galerie=q(".galerie-duel");
   if(!studio||!galerie)return;
   const reduit=matchMedia("(prefers-reduced-motion: reduce)");
+  const telephone=matchMedia("(max-width:540px), (max-width:980px) and (max-height:500px)");
   const collection=q("#collection"),menu=q(".menu-k"),haut=el=>Math.round(el.getBoundingClientRect().top+scrollY);
   const articles=[...collection.querySelectorAll(".chapitre"),q("#panier"),q("#confirmation"),q("#aide")];
   const paliers=[...studio.querySelectorAll(".paliers i")];
   let scenes=[],trajet=null,raf=0,mesure=0,relance=0,dernier=0,dir=1,doigt=null;
   let molette=0,derniereFin=0,dernierSens=0,barre=false,lecture=false;
   const filmDuel=galerie.querySelector("video");
-  const accessible=()=>!reduit.matches&&!document.hidden&&!q("dialog[open],.nav.guide-ouvert,.nav.apercu-ouvert")&&menu?.getAttribute("aria-expanded")!=="true";
+  const libre=()=>!document.hidden&&!q("dialog[open],.nav.guide-ouvert,.nav.apercu-ouvert")&&menu?.getAttribute("aria-expanded")!=="true";
+  const accessible=()=>!reduit.matches&&libre();
   const champ=el=>el?.closest?.("input,textarea,select,[contenteditable=true],dialog,.liaisons.ouverte-k,.guide-orbite,.apercu-panier");
   function mesurer(){
     mesure=0;
@@ -35,7 +37,8 @@
     if(trajet){
       const cible=scenes.find(s=>s.nom===trajet.nom);
       if(!cible){annuler();return}
-      const y=trajet.sens>0?cible.a:cible.b;
+      const y=trajet.lecture!=null?Math.min(cible.b,Math.max(cible.a,cible.a+trajet.lecture)):
+        trajet.sens>0?cible.a:cible.b;
       if(Math.abs(y-trajet.fin)>1){
         const reste=Math.max(180,trajet.duree-trajet.temps);
         Object.assign(trajet,{depart:scrollY,fin:y,duree:reste,temps:0,avant:performance.now()});
@@ -87,7 +90,7 @@
     pose(v.depart+(v.fin-v.depart)*p);
     raf=requestAnimationFrame(tracer);
   }
-  function aller(cible,sens,suite=null){
+  function aller(cible,sens,suite=null,tactile=false){
     if(!cible)return;
     annuler();
     const depart=scrollY,fin=sens>0?cible.a:cible.b,ecart=Math.abs(fin-depart);
@@ -96,24 +99,30 @@
     const film=depart<=h+2&&fin<=h+2;
     if(film)dispatchEvent(new Event("orbite:depart-duel"));
     const temps=film?Math.max(250,3850*ecart/h):
+      tactile?Math.min(690,Math.max(235,565*Math.sqrt(ecart/innerHeight))):
       Math.min(1150,Math.max(320,815*Math.sqrt(ecart/innerHeight)));
-    trajet={nom:cible.nom,depart,fin,sens,film,suite,temps:0,duree:temps,retard:0,image:-1,recherche:performance.now(),avant:performance.now(),allure:1,vitesse:1};
+    trajet={nom:cible.nom,lecture:cible.lecture,depart,fin,sens,film,suite,temps:0,duree:temps,retard:0,image:-1,recherche:performance.now(),avant:performance.now(),allure:1,vitesse:1};
     dir=sens;
     raf=requestAnimationFrame(tracer);
   }
-  function repere(sens){
+  function repere(sens,tactile=false){
     const y=scrollY;
     for(let i=0;i<scenes.length;i++){
       const s=scenes[i];
       if(y<s.a-2)return sens>0?s:scenes[i-1];
       if(y<=s.b+2){
+        // Garder une ligne de contexte en lisant une fiche ou une FAQ longue.
+        if(tactile&&(sens>0?y<s.b-2:y>s.a+2)){
+          const fin=Math.round(Math.max(s.a,Math.min(s.b,y+sens*innerHeight*.82)));
+          return {nom:s.nom,a:fin,b:fin,lecture:fin-s.a};
+        }
         if(sens>0)return y>=s.b-2?scenes[i+1]:null;
         return y<=s.a+2?scenes[i-1]:null;
       }
     }
     return null;
   }
-  function avancer(sens,repetition=false){
+  function avancer(sens,repetition=false,tactile=false){
     if(!accessible())return false;
     lecture=false;
     if(mesure||!scenes.length){cancelAnimationFrame(mesure);mesurer()}
@@ -121,13 +130,13 @@
       if(!repetition)trajet.allure=Math.min(1.7,trajet.allure+.27);
       return true;
     }
-    const cible=repere(sens);
+    const cible=repere(sens,tactile);
     if(!cible){
       if(trajet)annuler();
       return false;
     }
     if(repetition&&sens===dernierSens&&performance.now()-derniereFin<180)return true;
-    aller(cible,sens);
+    aller(cible,sens,null,tactile);
     return true;
   }
   function terminer(){
@@ -157,23 +166,48 @@
     if(Math.abs(e.deltaY)<1&&e.deltaMode===0&&trajet){e.preventDefault();return}
     if(avancer(Math.sign(e.deltaY),suite))e.preventDefault();
   },{passive:false});
-  // Le premier glissement vertical engage le trajet. Le zoom à deux
-  // doigts, les menus et le balayage horizontal restent natifs.
+  // Un seul axe et une seule action par contact. Sur téléphone, le navigateur
+  // peut envoyer directement touchend pour un petit mouvement sur une carte.
+  const zoom=()=>window.visualViewport?.scale>1.01;
   addEventListener("touchstart",e=>{
     const p=e.touches[0];
-    doigt=e.touches.length===1&&!champ(e.target)&&accessible()?{x:p.clientX,y:p.clientY,actif:false}:null;
+    doigt=null;
+    if(e.touches.length!==1||champ(e.target)||!libre()||zoom())return;
+    const mobile=telephone.matches,cartes=mobile&&studio.contains(e.target)&&!e.target.closest(".guide,.direct");
+    if(reduit.matches&&!cartes)return;
+    doigt={x:p.clientX,y:p.clientY,id:p.identifier,actif:false,mobile,cartes};
   },{passive:true});
+  function balayer(e,p){
+    if(!doigt||!p||doigt.id!==p.identifier||zoom())return;
+    if(doigt.actif){if(e.cancelable)e.preventDefault();return}
+    const dx=doigt.x-p.clientX,dy=doigt.y-p.clientY,x=Math.abs(dx),y=Math.abs(dy);
+    if(!doigt.mobile){
+      if(!e.cancelable||x>y||y<5)return;
+    }else if(x>y){
+      if(x<12)return;
+      if(!doigt.cartes||x<y*1.15||trajet||!libre()){doigt=null;return}
+      const choix=studio.querySelector(".choix");
+      if(choix.inert||!studio.matches(".visible:not(.statique)")||choix.closest(".arrivee")){doigt=null;return}
+      doigt.actif=true;
+      if(e.cancelable)e.preventDefault();
+      choix.querySelector(dx>0?".suite":".recul").click();
+      return;
+    }else if(y<8)return;
+    doigt.actif=avancer(Math.sign(dy),false,doigt.mobile);
+    if(!doigt.actif){doigt=null;return}
+    if(e.cancelable)e.preventDefault();
+  }
   addEventListener("touchmove",e=>{
-    if(!doigt||!e.cancelable||e.touches.length!==1)return;
-    const p=e.touches[0],x=doigt.x-p.clientX,y=doigt.y-p.clientY;
-    if(doigt.actif){e.preventDefault();return}
-    if(Math.abs(x)>Math.abs(y)||Math.abs(y)<5)return;
-    if(avancer(Math.sign(y))){doigt.actif=true;e.preventDefault()}
-    else doigt=null;
+    if(e.touches.length!==1){doigt=null;return}
+    balayer(e,e.touches[0]);
   },{passive:false});
-  const relacher=()=>{const glisse=doigt?.actif;doigt=null;if(glisse&&!trajet)attendre()};
-  addEventListener("touchend",relacher,{passive:true});
-  addEventListener("touchcancel",relacher,{passive:true});
+  addEventListener("touchend",e=>{
+    if(doigt?.mobile&&!e.touches.length)balayer(e,e.changedTouches[0]);
+    const glisse=doigt?.actif;
+    doigt=null;
+    if(glisse&&!trajet)attendre();
+  },{passive:false});
+  addEventListener("touchcancel",()=>{doigt=null},{passive:true});
   function interaction(el){
     if(el?.closest?.("#collection,#panier,#confirmation,#aide,.pied-boutique")&&
        el.closest("button,a,summary,input,select,textarea")){
