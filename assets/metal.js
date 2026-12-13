@@ -139,23 +139,38 @@
 if(typeof document==="undefined"){
   importScripts("/Site-Pokemon/assets/dos-carte.js","/Site-Pokemon/assets/marquage.js");
   let scene,moteur;
+  // Le fichier SVG contient un seul atlas WebP sans transformation.
+  // L'ouvrir ici évite une rastérisation et une copie de 1870 × 841
+  // sur le fil qui traite les gestes. Le rendu HTML reste le repli.
+  async function ouvrirAtlas(){
+    const reponse=await fetch("energies.svg");
+    if(!reponse.ok)throw Error("Atlas indisponible");
+    const svg=await reponse.text();
+    const image=svg.match(/"data:image\/webp;base64,([A-Za-z0-9+/]+={0,2})"/);
+    if(!image)throw Error("Utiliser le rendu SVG");
+    const contenu=atob(image[1]),octets=new Uint8Array(contenu.length);
+    for(let i=0;i<contenu.length;i++)octets[i]=contenu.charCodeAt(i);
+    return createImageBitmap(new Blob([octets],{type:"image/webp"}));
+  }
   self.onmessage=async({data})=>{
     if(data.toile){
       scene=data.toile;
-      const gl=scene.getContext("webgl",{antialias:true,alpha:true,depth:false,failIfMajorPerformanceCaveat:true});
+      let atlas=data.atlas,gl;
       try{
+        if(!atlas)atlas=await ouvrirAtlas();
+        gl=scene.getContext("webgl",{antialias:true,alpha:true,depth:false,failIfMajorPerformanceCaveat:true});
         if(gl){
           scene.addEventListener("webglcontextlost",()=>self.postMessage("secours"),{once:true});
-          moteur=self.metalOrbite(gl,data.articles,data.atlas);
+          moteur=self.metalOrbite(gl,data.articles,atlas);
         }else{
           // Sans accélération matérielle, préparer les quatre impressions
           // et leurs miniatures ici aussi, sans bloquer le défilement.
           importScripts("/Site-Pokemon/assets/secours.js");
-          moteur=self.secoursOrbite(scene,data.articles,data.atlas);
+          moteur=self.secoursOrbite(scene,data.articles,atlas);
         }
       }
       catch{self.postMessage("secours");return}
-      finally{data.atlas.close()}
+      finally{atlas?.close()}
       self.postMessage(gl?"pret":"pret-2d");
     }else if(data.face){
       try{moteur.remplacer(data.i,data.face)}

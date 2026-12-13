@@ -19,6 +19,11 @@
   ];
   const planche=new Image();
   planche.decoding="async";
+  async function chargerPlanche(){
+    if(!planche.src)planche.src="/Site-Pokemon/assets/energies.svg";
+    if(!planche.naturalWidth)await planche.decode();
+    return planche;
+  }
   const navigation=q(".nav"), orbite=document.createElement("div");
   orbite.className="rail-orbital";
   orbite.setAttribute("aria-hidden","true");
@@ -72,7 +77,7 @@
         informer("Choisissez une image JPG, PNG ou WebP de 16 Mo maximum.");return;
       }
       if(!fichier&&!self.protectionOrbite)await import("/Site-Pokemon/assets/marquage.js");
-      const dessin=fichier?await createImageBitmap(fichier):self.protectionOrbite(planche,i);
+      const dessin=fichier?await createImageBitmap(fichier):self.protectionOrbite(await chargerPlanche(),i);
       if(fichier&&dessin.width>dessin.height){
         dessin.close();informer("Choisissez une photo verticale de votre carte.");return;
       }
@@ -103,11 +108,16 @@
       q("strong",lignes[i]).textContent=nom;q("p",lignes[i]).textContent=texte;
     });
   }
-  function dimensions(){
-    w=scene.clientWidth;h=scene.clientHeight;
-    depart=section.getBoundingClientRect().top+scrollY;
-    course=Math.max(1,section.offsetHeight-h);
-    const d=Math.min(devicePixelRatio||1,2.5,Math.sqrt(3300000/(w*h)));
+  function dimensions(e){
+    const largeurScene=scene.clientWidth,hauteurScene=scene.clientHeight;
+    if(!largeurScene||!hauteurScene)return;
+    const haut=section.getBoundingClientRect().top+scrollY;
+    const longueur=Math.max(1,section.offsetHeight-hauteurScene);
+    const plafond=telephone.matches&&scene.dataset.rendu?.startsWith("2d")?2:2.5;
+    const d=Math.min(devicePixelRatio||1,plafond,Math.sqrt(3300000/(largeurScene*hauteurScene)));
+    if(e?.type==="resize"&&telephone.matches&&w===largeurScene&&h===hauteurScene&&
+       Math.abs(depart-haut)<.5&&course===longueur&&largeur===Math.round(w*d)&&hauteur===Math.round(h*d))return;
+    w=largeurScene;h=hauteurScene;depart=haut;course=longueur;
     largeur=Math.round(w*d);hauteur=Math.round(h*d);
     if(moteur&&!ouvrier){
       if(toile.width!==largeur)toile.width=largeur;
@@ -120,7 +130,7 @@
   // La géométrie est lue au redimensionnement. Une petite avance prépare
   // le bord du studio avant qu'il n'entre à nouveau dans la fenêtre.
   const direct=q(".direct"),distance=1.82;
-  let dernierePose=-1,cinema=false,toileVide=false;
+  let dernierePose=-1,cinema=false,toileVide=false,dansLeChamp=false;
   // La scène 3D réelle se place dans le même cadre que le film avant
   // son ancre. Les trois cartes prennent le relais du duel.
   function raccorder(y){
@@ -131,7 +141,7 @@
       // L’ancre est arrondie au pixel par le navigateur. Une fraction de pixel
       // ne doit pas laisser les flèches et les cartes sous pointer-events:none.
       scene.classList.toggle("arrivee",approche&&(!telephone.matches||y<depart-1));
-      scene.style.transform=approche?"translate3d(0,"+(y-depart)+"px,0)":"";
+      scene.style.transform=approche&&!telephone.matches?"translate3d(0,"+(y-depart)+"px,0)":"";
       op(direct,courbe(.828,1,u));
       if(direct.inert!==(u<.975))direct.inert=u<.975;
     }
@@ -157,7 +167,8 @@
       boutique=apres;
       navigation.classList.toggle("en-boutique",apres);
     }
-    if(!procheDuStudio(y)){
+    dansLeChamp=procheDuStudio(y);
+    if(!dansLeChamp){
       if(raf)cancelAnimationFrame(raf);
       raf=0;position=-2;
       if(h&&w&&!document.hidden&&(dernierePose!==0||y>=depart))raccorder(y);
@@ -188,7 +199,17 @@
     annulerLegende();
     dialogue.dataset.type=d.type;
     rang.style.setProperty("--rang",selection);
-    agrandi.src=recto.src;agrandi.alt=recto.alt;
+    agrandi.alt=recto.alt;
+    if(telephone.matches&&recto.complete&&recto.currentSrc&&recto.currentSrc!==recto.src){
+      // Donner tout de suite la bonne carte. Un décodage tardif ne doit jamais
+      // réafficher le recto précédent après un balayage rapide.
+      agrandi.src=recto.currentSrc;
+      const pleine=new Image();
+      pleine.src=recto.src;
+      pleine.decode().then(()=>{
+        if(dialogue.open&&galerie[selection]===bouton)agrandi.src=pleine.src;
+      }).catch(()=>{});
+    }else agrandi.src=recto.src;
     q("#titre-loupe",dialogue).textContent=d.nom;
     q(".reference",dialogue).textContent="MEW "+d.numero+"/165  ·  "+d.type+"  ·  "+d.pv+" PV";
     q(".auteur",dialogue).textContent="Illustration de "+d.artiste;
@@ -301,11 +322,12 @@
       const f=clamp((t-temps)/550);
       angle=f===1||reduit?but:mel(origine,but,f*f*(3-2*f));
       if(!reduit)impulsion=Math.sign(but-origine)*Math.sin(f*pi);
-      if(angle!==but)prevoir();
+      if(angle!==but)raf=requestAnimationFrame(image);
     }
     const courant=Math.round(angle), actif=mod(courant,3);
     ecrire(actif);
-    const mobile=w/h<.91, petit=h<530;
+    const tel=telephone.matches,mobile=tel?w<=h:w/h<.91,petit=h<530;
+    const portrait=tel&&mobile,paysage=tel&&!mobile;
     const H=Math.min(h*(petit?.41:.455),w*(mobile?.67:.81));
     const intro=courbe(0,.154,p),sortie=Math.max(ouverture,courbe(.025,.143,p)),avance=courbe(.105,.234,p),
       retour=courbe(.54,.727,p),lueur=courbe(.605,.74,p),rangee=courbe(.772,.944,p),
@@ -318,12 +340,16 @@
     const rappel=courbe(.51,.605,p)*(1-courbe(.64,.74,p));
     const reculer=courbe(.385,.461,p)*(1-courbe(.48,.558,p));
     const trio=courbe(.497,.578,p)*(1-courbe(.59,.688,p));
-    const ecartTrio=mobile?Math.min(w*.249,h*.19):Math.min(w*.132,h*.24);
-    const tailleTrio=mobile?Math.min(h*.374,w*.574):Math.min(h*.538,w*.32);
+    // Réserver la place des coins projetés après inclinaison, en conservant
+    // la perspective et les trois plans du studio.
+    const ecartTrio=mobile?Math.min(w*(portrait?.224:.249),h*.19):Math.min(w*.132,h*(paysage?.22:.24));
+    const tailleTrio=mobile?Math.min(h*.374,w*(portrait?.53:.574)):Math.min(h*(paysage?.455:.538),w*.32);
     const rotation=pi*(courbe(.37,.465,p)+courbe(.595,.716,p));
-    const x0=w*(.5+detail*(mobile?.012:.167)+profil*(mobile?.017:.038));
-    const y0=h*(.47+detail*(mobile?(h<650?-.082:-.103):.041)+.012*retour-.022*fin-.023*plongee-.023*rappel+.045*ouverture);
-    const proche=mobile?Math.min(h*(h<650?.435:.494),w*.988):Math.min(h*.795,w*.643);
+    const x0=w*(.5+detail*(mobile?.012:paysage?.15:.167)+profil*(mobile?.017:.038));
+    const y0=h*(.47+detail*(mobile?(h<650?-.082:-.103):paysage?.064-.026*trio:.041)+.012*retour-.022*fin-.023*plongee-.023*rappel+.045*ouverture);
+    const proche=portrait?Math.min(h*(h<650?.423:.478),w*.905,Math.max(h*.34,(h*.366-71)/.553)):
+      paysage?Math.min(h*.706,Math.max(.43*h,(h-126)*.93),w*.643):
+      mobile?Math.min(h*(h<650?.435:.494),w*.988):Math.min(h*.795,w*.643);
     const taille=-reculer*proche*.155+H*(1-.067*intro+.15*ouverture)+detail*(proche-H*.93)+retour*H*.15;
     const axe=.175*reculer-.115+intro*.04-.125*avance+.295*courbe(.29,.437,p)-.19*courbe(.425,.51,p)+.188*courbe(.49,.65,p)-.18*plongee+.15*profil;
     const tour=.215*rappel-.214-.81*ouverture+.615*intro+2.39*courbe(.225,.355,p)+.752*courbe(.33,.56,p)+2.96*courbe(.55,.704,p);
@@ -331,7 +357,7 @@
     const liste=[];
     // Au raccord avec le film, seuls les trois modèles de l’éventail sont
     // dans le champ. Garder toute la rangée pendant les rotations du studio.
-    const rayon=p===0?(!changement?1:telephone.matches?2:7):7;
+    const rayon=tel?(paysage&&p>.7?3:changement?2:1):p===0&&!changement?1:7;
     for(let i=courant-rayon;i<=courant+rayon;i++){
       const n=i-angle,b=Math.abs(n);
       const coeur=1-courbe(0,1,b);
@@ -347,11 +373,12 @@
       const marge=courbe(1,1.8,b)*w*.55;
       const x=w*.5+ecart+Math.sign(n)*(marge+(1-coeur)*sortieLaterale*(w*.64+pas));
       const y=h*(.47+.028*Math.sin(n*1.57)+.036*(1-coeur)*Math.sin(1.7*n-2.6*p));
-      const defile=Math.min(h*.352,w*(mobile?.53:.255));
+      const defile=portrait?Math.min(h*.352,w*.398):
+        paysage?Math.min(h*.31,w*.165):Math.min(h*.352,w*(mobile?.53:.255));
       const raccourci=n*.022;
       const alignement=mel(n*(defile*1.11+Math.min(w*.15,200)),n*defile*.744*(1-raccourci),diffuser);
       let xx=mel(mel(x,x0+ecart,coeur),w*.5+alignement,fin)+vague*Math.sign(n)*defile*.085;
-      let yy=mel(mel(y,y0,coeur),h*.47-n*defile*.195,fin)-vague*defile*.26;
+      let yy=mel(mel(y,y0,coeur),paysage?h*.53-n*defile*.15:h*.47-n*defile*.195,fin)-vague*defile*.26;
       let hh=mel(mel(hauteur,taille,coeur),defile*(1-raccourci),fin)*(1+.065*vague+.035*plongee*coeur);
       const reunir=trio*(1-courbe(1,1.58,b));
       if(reunir){
@@ -366,8 +393,8 @@
       const levee=courbe(.22+.075*b,.626+.065*b,u);
       if(trioEntree>0){
         const cote=Math.min(1,b);
-        const ecartEntree=Math.min(w*(mobile?.277:.238),h*.392);
-        const hauteurEntree=Math.min(h*(mobile?.484:.632),w*(mobile?.81:.438));
+        const ecartEntree=Math.min(w*(portrait?.194:mobile?.277:.238),h*.392);
+        const hauteurEntree=Math.min(h*(mobile?.484:.632),w*(portrait?.69:mobile?.81:.438));
         xx=mel(xx,w*.5+n*ecartEntree*(.34+.66*courbe(.29,.64,u)),trioEntree);
         yy=mel(yy,h*(.492+.835*(1-levee)+.072*cote-.028*Math.sin(Math.PI*levee)),trioEntree);
         hh=mel(hh,hauteurEntree*(.64+.36*levee)*(1-.156*cote),trioEntree);
@@ -456,7 +483,9 @@
   function demarrer(){
     importer.hidden=typeof createImageBitmap!=="function";
     rectos.clear();precedent=-1;
-    section.classList.add("prete");dimensions();
+    section.classList.add("prete");
+    if(telephone.matches)requestAnimationFrame(()=>dimensions());
+    else dimensions();
   }
   function afficheSeule(){
     cinema=false;dernierePose=-1;
@@ -474,12 +503,13 @@
   async function lancer(secours=false){
     if(!secours&&window.Worker&&toile.transferControlToOffscreen&&window.createImageBitmap){
       try{
-        const atlas=await createImageBitmap(planche);
+        const atlas=telephone.matches?null:await createImageBitmap(await chargerPlanche());
         ouvrier=new Worker("/Site-Pokemon/assets/metal.js");
         let derniere=null,occupe=false;
         const transmettre=()=>{
           if(occupe||!derniere)return;
-          if(!procheDuStudio(scrollY)){derniere=null;return}
+          // La position a déjà été relevée avant les écritures de styles.
+          if(!dansLeChamp||document.hidden){derniere=null;return}
           occupe=true;ouvrier.postMessage(derniere);derniere=null;
         };
         const relayer=()=>{
@@ -498,13 +528,13 @@
           }
         };
         const surface=toile.transferControlToOffscreen();
-        ouvrier.postMessage({toile:surface,articles,atlas},[surface,atlas]);
+        ouvrier.postMessage({toile:surface,articles,atlas},atlas?[surface,atlas]:[surface]);
         return;
       }catch{ouvrier?.terminate();ouvrier=null}
     }
     // Le worker importe lui-même les textures. Ne charger ces modules
     // dans la page que si le navigateur a besoin du rendu de secours.
-    await Promise.all([import("/Site-Pokemon/assets/dos-carte.js"),import("/Site-Pokemon/assets/marquage.js")]);
+    await Promise.all([chargerPlanche(),import("/Site-Pokemon/assets/dos-carte.js"),import("/Site-Pokemon/assets/marquage.js")]);
     try{
       if(!secours)await import("/Site-Pokemon/assets/metal.js");
       const gl=!secours&&toile.getContext("webgl",{antialias:true,alpha:true,depth:false,failIfMajorPerformanceCaveat:true});
@@ -545,7 +575,7 @@
   calme.addEventListener("change",dimensions);
   // Amorcer le worker lorsque la galerie est chargée sur grand écran.
   // Le téléphone et les modes économes attendent un geste de navigation.
-  const gestes=["wheel","touchstart","pointerdown","keydown","scroll","hashchange"];
+  const gestes=["wheel","touchstart","pointerdown","keydown","scroll","hashchange","orbite:depart-duel"];
   const auDepart=()=>!location.hash||location.hash==="#contenu"||(telephone.matches&&location.hash==="#duel");
   let preparation=false,attente=0;
   function preparer(e){
@@ -553,7 +583,8 @@
     // Laisser le début du duel et les premiers gestes au lecteur vidéo.
     // Les liens directs et les sauts de position gardent la priorité.
     const debut=telephone.matches&&!calme.matches&&scrollY<innerHeight*.65&&auDepart();
-    if(e&&debut&&!e.target?.closest?.("a,[data-heure],input,summary")){
+    if(e&&debut&&(e.type==="pointerdown"||e.type==="touchstart"))return;
+    if(e&&debut&&e.type!=="hashchange"){
       if(!attente)attente=setTimeout(preparer,320);
       return;
     }
@@ -566,9 +597,7 @@
     if(debut)requestAnimationFrame(()=>requestAnimationFrame(approcher));
     else approcher();
     anneaux=creerAnneaux();
-    planche.src="/Site-Pokemon/assets/energies.svg";
-    // Le rendu des cartes ne dépend pas des polices de la page.
-    planche.decode().then(()=>lancer()).catch(afficheSeule);
+    lancer().catch(afficheSeule);
   }
   if(!auDepart())preparer();
   else {

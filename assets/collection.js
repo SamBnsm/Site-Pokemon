@@ -71,20 +71,31 @@
   const differe=matchMedia("(max-width:540px), (max-width:980px) and (max-height:500px)").matches;
   const debut=differe&&["#duel","#contenu"].includes(location.hash);
   if (!("IntersectionObserver" in window) || (location.hash&&!debut)) decorer();
+  else if(differe) {
+    // Étaler le décodage des trois grandes illustrations sur le parcours.
+    // Chaque fiche est prête avant son entrée, y compris via un raccourci.
+    const approche=new IntersectionObserver(entrees=>{
+      for(const {isIntersecting,target} of entrees){
+        if(!isIntersecting)continue;
+        approche.unobserve(target);
+        target.classList.remove("differee");
+        if(mouvement.matches)titrer(target.querySelector("h2"));
+        paysage(target.querySelector(".satellite"));
+      }
+    },{rootMargin:Math.round(innerHeight*1.85)+"px 0px"});
+    if(natif&&!mouvement.matches)mouvement.addEventListener("change",animerTitres);
+    for(const objet of objets){
+      objet.classList.add("differee");
+      approche.observe(objet);
+    }
+  }
   else {
-    // Sur téléphone, ne pas démarrer les effets des produits pendant le duel.
-    // Un lien direct vers le panier ou l’aide peut sauter toute la collection.
-    if(differe)collection.classList.add("differee");
     const approche=new IntersectionObserver(entrees=>{
       if(!entrees.some(e=>e.isIntersecting))return;
       approche.disconnect();
-      collection.classList.remove("differee");
       decorer();
     },{rootMargin:"2300px 0px"});
     approche.observe(collection);
-    if(differe){
-      for(const zone of document.querySelectorAll("#panier,#aide"))approche.observe(zone);
-    }
   }
   for (const objet of objets) {
     const annonce = objet.querySelector("[data-panier-confirmation]");

@@ -6,6 +6,16 @@
   if(!studio||!galerie)return;
   const reduit=matchMedia("(prefers-reduced-motion: reduce)");
   const telephone=matchMedia("(max-width:540px), (max-width:980px) and (max-height:500px)");
+  const zoom=()=>window.visualViewport?.scale>1.01;
+  // Sur téléphone, un mouvement vertical ne doit pas à la fois déplacer la
+  // fenêtre nativement et lancer la caméra. Le zoom à deux doigts reste natif.
+  function modeTactile(){
+    document.documentElement.classList.toggle("parcours-tactile",telephone.matches&&!reduit.matches&&!zoom());
+  }
+  modeTactile();
+  telephone.addEventListener("change",modeTactile);
+  reduit.addEventListener("change",modeTactile);
+  window.visualViewport?.addEventListener("resize",modeTactile);
   const collection=q("#collection"),menu=q(".menu-k"),haut=el=>Math.round(el.getBoundingClientRect().top+scrollY);
   const articles=[...collection.querySelectorAll(".chapitre"),q("#panier"),q("#confirmation"),q("#aide")];
   const paliers=[...studio.querySelectorAll(".paliers i")];
@@ -15,8 +25,29 @@
   const libre=()=>!document.hidden&&!q("dialog[open],.nav.guide-ouvert,.nav.apercu-ouvert")&&menu?.getAttribute("aria-expanded")!=="true";
   const accessible=()=>!reduit.matches&&libre();
   const champ=el=>el?.closest?.("input,textarea,select,[contenteditable=true],dialog,.liaisons.ouverte-k,.guide-orbite,.apercu-panier");
+  let largeur=0,hauteur=0;
+  // Un arrêt se définit par son nom. Entre deux arrêts, garder la fraction
+  // parcourue, même si les barres du navigateur changent la hauteur utile.
+  function transposer(y,avant){
+    for(let i=0;i<avant.length;i++){
+      const a=avant[i],b=avant[i+1];
+      if(b&&y>=b.a-2)continue;
+      const debut=scenes.find(s=>s.nom===a.nom);
+      if(!debut)return y;
+      if(y<=a.a+2)return debut.a;
+      if(y<=a.b+2)return Math.min(debut.b,debut.a+y-a.a);
+      const fin=b&&scenes.find(s=>s.nom===b.nom);
+      if(!fin)return debut.b;
+      return debut.b+(fin.a-debut.b)*(y-a.b)/Math.max(1,b.a-a.b);
+    }
+    return y;
+  }
   function mesurer(){
     mesure=0;
+    const avant=scenes;
+    const redimensionne=telephone.matches&&avant.length&&!reduit.matches&&!zoom()&&
+      (largeur!==innerWidth||hauteur!==innerHeight);
+    largeur=innerWidth;hauteur=innerHeight;
     const max=document.documentElement.scrollHeight-innerHeight;
     const ajouter=(nom,y,bas=y)=>{
       const a=Math.max(0,Math.min(y,max));
@@ -39,11 +70,19 @@
       if(!cible){annuler();return}
       const y=trajet.lecture!=null?Math.min(cible.b,Math.max(cible.a,cible.a+trajet.lecture)):
         trajet.sens>0?cible.a:cible.b;
-      if(Math.abs(y-trajet.fin)>1){
+      if(redimensionne){
+        trajet.depart=transposer(trajet.depart,avant);
+        trajet.fin=y;
+        const p=progression(trajet.temps/trajet.duree,trajet.film);
+        pose(trajet.depart+(y-trajet.depart)*p);
+      }else if(Math.abs(y-trajet.fin)>1){
         const reste=Math.max(180,trajet.duree-trajet.temps);
         Object.assign(trajet,{depart:scrollY,fin:y,duree:reste,temps:0,avant:performance.now()});
       }
-    }
+    }else if(redimensionne&&libre()&&!champ(document.activeElement)){
+      const y=transposer(dernier,avant);
+      if(Math.abs(scrollY-y)>.6)pose(y);
+    }else if(!avant.length)dernier=scrollY;
   }
   function reevaluer(){if(!mesure)mesure=requestAnimationFrame(mesurer)}
   function annuler(){
@@ -63,6 +102,7 @@
   }
   function tracer(t){
     raf=0;
+    if(mesure&&telephone.matches){cancelAnimationFrame(mesure);mesurer()}
     const v=trajet;
     if(!v)return;
     let dt=Math.max(0,Math.min(70,t-v.avant));
@@ -79,11 +119,15 @@
     }else v.recherche=t;
     v.avant=t;
     v.vitesse+=(v.allure-v.vitesse)*(1-Math.exp(-dt/105));
-    v.temps+=dt*v.vitesse;
+    // Après une image coûteuse, ne pas rattraper tout le temps perdu d'un
+    // seul coup. Le duel garde ses poses et le studio sa courbe de mouvement.
+    const pas=dt*v.vitesse;
+    v.temps+=v.tactile?Math.min(pas,v.film?46:36):pas;
     if(v.temps>=v.duree){
       trajet=null;pose(v.fin);
       derniereFin=performance.now();dernierSens=v.sens;
       v.suite?.();
+      if(v.suivant&&!trajet)avancer(v.sens,false,true);
       return;
     }
     const p=progression(v.temps/v.duree,v.film);
@@ -101,7 +145,7 @@
     const temps=film?Math.max(250,3850*ecart/h):
       tactile?Math.min(690,Math.max(235,565*Math.sqrt(ecart/innerHeight))):
       Math.min(1150,Math.max(320,815*Math.sqrt(ecart/innerHeight)));
-    trajet={nom:cible.nom,lecture:cible.lecture,depart,fin,sens,film,suite,temps:0,duree:temps,retard:0,image:-1,recherche:performance.now(),avant:performance.now(),allure:1,vitesse:1};
+    trajet={nom:cible.nom,lecture:cible.lecture,tactile,depart,fin,sens,film,suite,temps:0,duree:temps,retard:0,image:-1,recherche:performance.now(),avant:performance.now(),allure:1,vitesse:1};
     dir=sens;
     raf=requestAnimationFrame(tracer);
   }
@@ -127,10 +171,20 @@
     lecture=false;
     if(mesure||!scenes.length){cancelAnimationFrame(mesure);mesurer()}
     if(trajet&&trajet.sens===sens){
-      if(!repetition)trajet.allure=Math.min(1.7,trajet.allure+.27);
+      // Garder au plus un balayage d’avance. Le film reste un trajet unique.
+      if(tactile&&trajet.tactile&&!trajet.film){
+        trajet.suivant=true;trajet.allure=1.28;
+      }else if(!repetition)trajet.allure=Math.min(tactile?1.32:1.7,trajet.allure+.27);
       return true;
     }
-    const cible=repere(sens,tactile);
+    // Au premier pixel d’un demi-tour, la tolérance d’arrêt ne doit pas
+    // faire sauter la vue d’origine, même après plusieurs inversions.
+    let cible;
+    if(tactile&&trajet?.tactile&&trajet.lecture==null){
+      const i=scenes.findIndex(s=>s.nom===trajet.nom);
+      if(i>=0)cible=scenes[i+sens];
+    }
+    cible??=repere(sens,tactile);
     if(!cible){
       if(trajet)annuler();
       return false;
@@ -152,6 +206,9 @@
     clearTimeout(relance);relance=setTimeout(terminer,ms);
   }
   addEventListener("scroll",()=>{
+    if(telephone.matches&&!zoom()&&(largeur!==innerWidth||hauteur!==innerHeight)){
+      reevaluer();return;
+    }
     const y=scrollY;
     if(Math.abs(y-dernier)<.6)return;
     if(trajet&&Math.abs(y-dernier)>2)annuler();
@@ -168,7 +225,6 @@
   },{passive:false});
   // Un seul axe et une seule action par contact. Sur téléphone, le navigateur
   // peut envoyer directement touchend pour un petit mouvement sur une carte.
-  const zoom=()=>window.visualViewport?.scale>1.01;
   addEventListener("touchstart",e=>{
     const p=e.touches[0];
     doigt=null;
@@ -199,6 +255,7 @@
   }
   addEventListener("touchmove",e=>{
     if(e.touches.length!==1){doigt=null;return}
+    if(doigt?.mobile&&!doigt.actif&&!e.cancelable){doigt=null;return}
     balayer(e,e.touches[0]);
   },{passive:false});
   addEventListener("touchend",e=>{
@@ -246,7 +303,12 @@
     }
   });
   addEventListener("hashchange",()=>{annuler();if(location.hash==="#duel")duel()});
-  addEventListener("resize",()=>{if(scenes.length){reevaluer();if(!trajet)attendre(220)}});
+  addEventListener("resize",()=>{
+    if(!scenes.length)return;
+    if(telephone.matches)clearTimeout(relance);
+    else if(!trajet)attendre(220);
+    reevaluer();
+  });
   if(window.ResizeObserver){
     const ro=new ResizeObserver(()=>{if(!scenes.length)mesurer();else reevaluer()});
     for(const el of [studio,collection,...articles])if(el)ro.observe(el);
