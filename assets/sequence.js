@@ -303,6 +303,8 @@
         if(!reponse.ok)throw Error("Vidéo indisponible");
         fichier=await recevoir(reponse,transfert,suite);
         if(src===hd)debutCompact?.controle?.abort();
+        // Le fichier entier est maintenant disponible pour le lecteur natif.
+        if(relai?.incomplet)relai.abandon();
         break;
       }catch{
         // Le premier décodeur reste utilisable pendant le téléchargement
@@ -358,6 +360,7 @@
   }
   function preparerRelai(source,recu,{options,largeur,hauteur,groupes},amorce=false){
     const memoire=new Map();
+    const incomplets=new Set();
     // Garder les groupes H.264 entiers dans les deux sens, y compris sur PC.
     const voisinage=[0,1,-1,2,-2,3,4,-3];
     const horsCache=(i,n)=>groupes[i].fin<n-4||groupes[i].debut>n+4;
@@ -451,7 +454,7 @@
       const direction=voulu===71?-1:voulu===0?1:sens;
       for(const pas of voisinage){
         const i=voulu+pas*direction;
-        if(i<0||i>disponible||memoire.has(i))continue;
+        if(i<0||i>disponible||memoire.has(i)||incomplets.has(groupes[i]))continue;
         const lot=groupes[i];
         const avant=sorties;
         lecture=true;
@@ -469,7 +472,13 @@
             // Un groupe partiel réclamait en boucle l'image manquante.
             // Compter les sorties avant le filtrage du cache, car le sens
             // du geste peut changer pendant le décodage de ces quatre images.
-            if(sorties-avant<lot.images.length){abandon();return}
+            if(sorties-avant<lot.images.length){
+              if(!preparation||sorties===avant){abandon();return}
+              // Pendant le téléchargement, garder les poses déjà reçues
+              // pour la remontée. Seul le groupe fautif cesse d'être demandé.
+              incomplets.add(lot);
+              relai.incomplet=true;
+            }
             montrerPose(indexPose(cible));
           }).catch(abandon);
         }catch{abandon()}
