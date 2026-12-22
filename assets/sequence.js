@@ -356,9 +356,41 @@
       groupes.push(groupe);
     }
     if(pos!==source.byteLength)return;
-    return {options,largeur,hauteur,groupes};
+    // En cas de perte d'une seule sortie du décodeur, le lecteur HTML
+    // peut relire le groupe complet déjà reçu sans attendre les 72 poses.
+    // Seules les tables de la copie sont modifiées, jamais la vidéo.
+    function extrait(lot){
+      const {images}=lot,n=images.length,debut=images[0].pos,fin=lot.octets;
+      const entete=groupes[0].images[0].pos;
+      const copie=source.slice(0,entete),d=new DataView(copie);
+      const ecrire=(pos,valeur)=>d.setUint32(pos,valeur);
+      const temps=bloc("stts"),blocs=bloc("stsc"),media=bloc("mdhd");
+      if(bloc("mdat")+4!==entete||u(temps+8)!==1||u(media+16)!==cadence*u(temps+16)||
+         u(bloc("mvhd")+16)!==1000||u(bloc("elst")+8)!==1)throw Error("Format du groupe");
+      // Garder les offsets intacts en remplaçant le reste de chaque table
+      // par un bloc MP4 libre. Le groupe démarre sur une image clé.
+      function table(position,taille){
+        const reste=u(position-4)-taille;
+        if(!reste)return;
+        if(reste<8)throw Error("Taille de table");
+        ecrire(position-4,taille);
+        ecrire(position-4+taille,reste);
+        ecrire(position+taille,0x66726565); // free
+      }
+      const ms=Math.round(n*1000/cadence);
+      ecrire(bloc("mvhd")+20,ms);ecrire(bloc("tkhd")+24,ms);ecrire(bloc("elst")+12,ms);
+      ecrire(media+20,n*u(temps+16));ecrire(temps+12,n);
+      table(sync,20);ecrire(sync+8,1);ecrire(sync+12,1);
+      table(blocs,28);ecrire(blocs+8,1);ecrire(blocs+16,n);
+      table(tailles,20+4*n);ecrire(tailles+12,n);
+      images.forEach((image,i)=>ecrire(tailles+16+i*4,image.n));
+      table(absolus,20);ecrire(absolus+8,1);
+      ecrire(entete-8,8+fin-debut);
+      return new Blob([copie,new Uint8Array(source,debut,fin-debut)],{type:"video/mp4"});
+    }
+    return {options,largeur,hauteur,groupes,extrait};
   }
-  function preparerRelai(source,recu,{options,largeur,hauteur,groupes},amorce=false){
+  function preparerRelai(source,recu,{options,largeur,hauteur,groupes,extrait},amorce=false){
     const memoire=new Map();
     const incomplets=new Set();
     // Garder les groupes H.264 entiers dans les deux sens, y compris sur PC.
@@ -416,7 +448,45 @@
         break;
       }
     }
+    let finSecours=null;
+    function reparer(lot){
+      if(finSecours||document.hidden||calme.matches||!window.VideoFrame)return;
+      const manque=lot.images.filter(({i})=>!memoire.has(i));
+      if(manque.length!==1||horsCache(manque[0].i,voulu))return;
+      const i=manque[0].i;
+      const video=document.createElement("video");
+      video.muted=true;video.playsInline=true;video.preload="auto";
+      let lien,limite;
+      function fermer(){
+        clearTimeout(limite);
+        video.onerror=video.onloadedmetadata=video.onseeked=null;
+        video.removeAttribute("src");video.load();
+        if(lien)URL.revokeObjectURL(lien);
+        finSecours=null;
+      }
+      finSecours=fermer;
+      video.onerror=fermer;
+      video.onloadedmetadata=()=>{
+        try{video.currentTime=(i-lot.debut+.5)/cadence}catch{fermer()}
+      };
+      video.onseeked=()=>{
+        try{
+          if(ferme||horsCache(i,voulu)||Math.floor(video.currentTime*cadence)!==i-lot.debut)return;
+          const image=new VideoFrame(video,{timestamp:Math.round(i*1e6/cadence)});
+          memoire.set(i,image);incomplets.delete(lot);
+          relai.incomplet=incomplets.size>0;
+          montrerPose(indexPose(cible));
+        }catch{ /* Le fichier complet prendra le relais. */ }
+        finally{fermer()}
+      };
+      try{
+        limite=setTimeout(fermer,700);
+        lien=URL.createObjectURL(extrait(lot));
+        video.src=lien;
+      }catch{fermer()}
+    }
     const nettoyer=()=>{
+      finSecours?.();
       viderDessins();
       for(const frame of memoire.values())frame.close();
       memoire.clear();
@@ -478,6 +548,7 @@
               // pour la remontée. Seul le groupe fautif cesse d'être demandé.
               incomplets.add(lot);
               relai.incomplet=true;
+              reparer(lot);
             }
             montrerPose(indexPose(cible));
           }).catch(abandon);
