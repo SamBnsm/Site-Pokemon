@@ -18,9 +18,11 @@
   const telephone=matchMedia("(max-width:540px), (max-width:980px) and (max-height:500px)");
   const reseau=navigator.connection,hd=film.dataset.film,compact="/Site-Pokemon/assets/duel-fluide.mp4";
   const modeste=navigator.deviceMemory<=2||navigator.hardwareConcurrency<=2;
-  // Le débit estimé peut être très inférieur à la liaison réelle. En 4G
-  // choisir d'abord la HD et vérifier le transfert effectif ci-dessous.
-  const lent=/2g|3g/.test(reseau?.effectiveType||"");
+  // La HD demande environ 7,6 Mbit/s sur le trajet tactile. Le lecteur
+  // HTML ne peut pas changer de source en cours de route sans coupure.
+  const natifSeul=!window.VideoDecoder||!window.EncodedVideoChunk;
+  const lent=/2g|3g/.test(reseau?.effectiveType||"")||
+    natifSeul&&telephone.matches&&reseau?.downlink>0&&reseau.downlink<7.6;
   let url=modeste||lent?compact:hd;
   let relai=null,preparation=false,adresse=null,fichier=null,dernierPlan=null,retour=false;
   let liberer=0;
@@ -79,7 +81,9 @@
         // Certains navigateurs n'indiquent pas le débit. Mesurer seulement
         // le transfert, hors temps de réponse et après plusieurs paquets.
         const ms=transfert.paquet-debut;
-        if(url===hd&&ms>400&&recu<320000&&recu<ms*500&&recu<taille){
+        const enRetard=cible>0&&!retour&&relai?.epuise()&&recu<ms*(telephone.matches?820:520);
+        if(url===hd&&ms>400&&recu<taille&&
+           (recu<320000&&recu<ms*500||recu<taille*.5&&enRetard)){
           lecture.cancel().catch(()=>{});
           throw Error("Débit insuffisant pour la HD");
         }
@@ -96,7 +100,7 @@
   async function charger(){
     if(charge||calme.matches||economiser||echec||document.hidden)return;
     charge=true;
-    if(!window.VideoDecoder||!window.EncodedVideoChunk){
+    if(natifSeul){
       natif();return;
     }
     preparation=true;
@@ -114,7 +118,7 @@
       },100):0;
       const limite=setTimeout(()=>controle.abort(),src===hd?6500:12000);
       try{
-        const reponse=await fetch(src,{signal:controle.signal});
+        const reponse=await fetch(src,{signal:controle.signal,priority:"high"});
         if(!reponse.ok)throw Error("Vidéo indisponible");
         fichier=await recevoir(reponse,transfert);
         break;
@@ -524,8 +528,17 @@
       if(!projete||demande!==n)return false;
       if(relai)return relai.enReserve(n+sens);
       // Une demande de recherche HTML précède la disponibilité de l'image.
-      return !preparation&&!film.seeking&&film.readyState>=2&&
-        Math.floor(film.currentTime*cadence)===n;
+      if(preparation||film.seeking||film.readyState<2||Math.floor(film.currentTime*cadence)!==n)return false;
+      // Une recherche hors tampon peut interrompre le téléchargement et
+      // relancer plusieurs requêtes de plage lors d'une remontée immédiate.
+      if(film.networkState===film.NETWORK_LOADING){
+        const plages=film.buffered,suivant=(n+sens+.5)/cadence;
+        for(let i=0;i<plages.length;i++){
+          if(plages.start(i)<=suivant&&suivant<=plages.end(i))return true;
+        }
+        return false;
+      }
+      return true;
     }
   };
   function dimensions(){

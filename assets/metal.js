@@ -145,9 +145,9 @@ if(typeof document==="undefined"){
   // Le fichier SVG contient un seul atlas WebP sans transformation.
   // L'ouvrir ici évite une rastérisation et une copie de 1870 × 841
   // sur le fil qui traite les gestes. Le rendu HTML reste le repli.
-  async function ouvrirAtlas(){
-    const reponse=await fetch("energies.svg");
-    if(!reponse.ok)throw Error("Atlas indisponible");
+  async function ouvrirAtlas(fichier){
+    const reponse=fichier||await fetch("energies.svg");
+    if(!fichier&&!reponse.ok)throw Error("Atlas indisponible");
     const svg=await reponse.text();
     const image=svg.match(/"data:image\/webp;base64,([A-Za-z0-9+/]+={0,2})"/);
     if(!image)throw Error("Utiliser le rendu SVG");
@@ -166,7 +166,7 @@ if(typeof document==="undefined"){
       scene=data.toile;
       let atlas,gl;
       try{
-        atlas=data.atlas||await ouvrirAtlas();
+        atlas=data.atlas||await ouvrirAtlas(data.fichier);
         gl=scene.getContext("webgl",{antialias:true,alpha:true,depth:false,failIfMajorPerformanceCaveat:true});
         if(gl){
           scene.addEventListener("webglcontextlost",signaler,{once:true});

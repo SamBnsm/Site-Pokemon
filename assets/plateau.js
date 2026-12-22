@@ -19,8 +19,26 @@
   ];
   const planche=new Image();
   planche.decoding="async";
+  let chargementPlanche=null;
+  // Commencer le transfert au geste, mais laisser le décodage au worker
+  // après la sortie de l'accueil. L'affiche et les cartes partagent les
+  // mêmes octets si le studio n'est pas encore prêt à la fin du combat.
+  function prechargerPlanche(){
+    if(chargementPlanche||!window.Worker||!toile.transferControlToOffscreen||
+       !window.createImageBitmap||!URL.createObjectURL)return;
+    affiche.style.backgroundImage="none";
+    const signal=window.AbortSignal?.timeout?.(10000);
+    chargementPlanche=fetch("/Site-Pokemon/assets/energies.svg",{priority:"low",signal}).then(reponse=>{
+      if(!reponse.ok)throw Error("Planche indisponible");
+      return reponse.blob();
+    }).then(fichier=>{
+      const url=URL.createObjectURL(fichier);
+      affiche.style.backgroundImage='url("'+url+'")';
+      return {url,fichier};
+    }).catch(()=>{affiche.style.backgroundImage="";return null});
+  }
   async function chargerPlanche(){
-    if(!planche.src)planche.src="/Site-Pokemon/assets/energies.svg";
+    if(!planche.src)planche.src=(await chargementPlanche)?.url||"/Site-Pokemon/assets/energies.svg";
     if(!planche.naturalWidth)await planche.decode();
     return planche;
   }
@@ -615,7 +633,13 @@
       }
     };
     const surface=toile.transferControlToOffscreen();
-    agent.postMessage({toile:surface,articles},[surface]);
+    const envoyer=ressource=>{
+      if(agent!==ouvrier)return;
+      try{agent.postMessage({toile:surface,articles,fichier:ressource?.fichier},[surface])}
+      catch{relayer()}
+    };
+    if(chargementPlanche)chargementPlanche.then(envoyer);
+    else envoyer();
     envoi=performance.now();controle=setTimeout(verifier,12000);
   }
   async function lancer(secours=false){
@@ -685,6 +709,7 @@
     // Les liens directs et les sauts de position gardent la priorité.
     const debut=!calme.matches&&scrollY<innerHeight*2&&auDepart();
     if(e&&debut&&(e.type==="pointerdown"||e.type==="touchstart"))return;
+    prechargerPlanche();
     // La galerie animée et le film se superposent pendant le premier
     // écran. Lancer les textures juste après, même sur une machine lente
     // où la galerie met plus de 320 ms à s'effacer.
