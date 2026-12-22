@@ -275,6 +275,10 @@
     // Les images restent celles du fichier source. Un groupe ne passe au
     // décodeur qu'une fois toutes ses données reçues, dans l'ordre H.264.
     let disponible=-1;
+    // Si le premier groupe arrive seul sur ordinateur, la pose 2
+    // épuiserait la réserve presque aussitôt. Préparer les dessins
+    // derrière l'affiche jusqu'à réception du deuxième groupe.
+    const amorceFragile=()=>!telephone.matches&&!projete&&!retour&&voulu===0&&disponible<7;
     const dec=new VideoDecoder({error:abandon,output:frame=>{
       sorties++;
       const i=Math.round(frame.timestamp*cadence/1e6);
@@ -349,14 +353,14 @@
         if(!toile.parentNode){retirerPlan();plan.append(toile);cadre.classList.add("relai")}
         toile.dataset.temps=((n+.5)/cadence).toFixed(6);
       }
-      if(actuel===n&&cible>0)fait(cible);
+      if(actuel===n&&cible>0&&!amorceFragile())fait(cible);
       anticiper();
       preparerDessin();
     }
     addEventListener("pagehide",e=>{
       if(!e.persisted){ferme=true;clearTimeout(delai);nettoyer();if(dec.state!=="closed")dec.close()}
     });
-    const epuise=()=>disponible<71&&indexPose(cible)>=disponible-2;
+    const epuise=()=>amorceFragile()||disponible<71&&indexPose(cible)>=disponible-2;
     const enReserve=i=>memoire.has(i);
     // Garder de l'avance sur les octets reçus. Une douzaine d'images
     // représente environ 400 ms de défilement tactile à vitesse normale.
@@ -364,6 +368,7 @@
       if(disponible===71)return 1;
       const avance=disponible-voulu;
       if(telephone.matches)return .52+.48*borne(avance/12);
+      if(voulu<2&&!amorceFragile())return 1;
       // Sur PC, répartir l'attente selon la part du film restant déjà
       // reçue. Garder un groupe d'avance pour absorber les arrivées
       // irrégulières et reprendre la pleine vitesse une fois en mémoire.
