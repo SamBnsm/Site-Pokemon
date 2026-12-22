@@ -448,7 +448,15 @@
       const reserve=telephone.matches?Math.max(16,.60*(71-voulu)):Math.max(14,.72*(71-voulu));
       return .30+.70*borne((avance-4)/reserve);
     }
-    relai={montrerPose,alimenter,abandon,toile,nettoyer,epuise,enReserve,rythme,amorce};
+    // Au changement de sens tactile, préparer les voisines du retour
+    // dès le contact, sans attendre le passage à l'image suivante.
+    function orienter(direction){
+      if(sens===direction)return;
+      sens=direction;
+      anticiper();
+      preparerDessin();
+    }
+    relai={montrerPose,alimenter,abandon,toile,nettoyer,epuise,enReserve,rythme,amorce,orienter};
     alimenter(recu);
   }
 
@@ -655,6 +663,9 @@
     },
     pret(n,sens){
       if(echec||economiser||calme.matches)return true;
+      // Si le geste est annulé avant même le premier dessin, l'affiche
+      // d'accueil est déjà visible. Le retour ne dépend plus du réseau.
+      if(sens===0&&n===0&&!projete)return true;
       // Depuis un lien vers le studio, le transfert peut s'arrêter avant
       // la fin du film. En remontant, ne pas attendre une pose plus récente
       // que le dessin conservé : le lecteur ne repartira pas en avant.
@@ -707,6 +718,10 @@
   addEventListener("orbite:depart-duel",e=>{
     charger();
     if(e.detail)e.detail.lecteur=lecteur;
+    if(e.detail?.tactile){
+      retour=e.detail.sens<0;
+      relai?.orienter(e.detail.sens);
+    }
     // Au retour après une longue visite hors champ, la dernière image
     // reste à l'écran mais les groupes voisins ont pu être libérés.
     if(relai&&(cible===0||cible===1)&&!relai.enReserve(cible===1?70:1))chercher();

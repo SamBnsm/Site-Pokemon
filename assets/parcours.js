@@ -119,7 +119,7 @@
   function progression(t,v){
     // Un geste en cours de route reprend la vitesse de la caméra et
     // freine uniquement à la nouvelle destination (cubique d'Hermite).
-    if(v.elan!=null)return t*t*(3-2*t)+v.elan*t*(1-t)*(1-t);
+    if(v.elan!=null)return t*t*(3-2*t)+v.elan*t*(1-t)*(1-t)-v.sortie*t*t*(1-t);
     if(!v.film)return v.tactile?1-(1-t)**3:t*t*(3-2*t);
     const r=rampe(v);
     return t<r?t*t/(2*r*(1-r)):t>1-r?1-(1-t)**2/(2*r*(1-r)):(t-r/2)/(1-r);
@@ -127,11 +127,20 @@
   // Inverse de la courbe de défilement. La caméra peut bouger dès le
   // contact, mais reste dans la pose en cours tant qu'elle n'a pas été
   // montrée. La marge sous 0,5 absorbe l'arrondi des pixels au défilement.
-  function limitePose(v){
-    const r=rampe(v),p=(v.etape+.38)/71;
+  function tempsFilm(v,p){
+    const r=rampe(v);
     const d=Math.min(p,1-p)*(1-r);
     const t=d<r/2?Math.sqrt(2*d*r):d+r/2;
     return v.duree*(p<.5?t:1-t);
+  }
+  const limitePose=v=>tempsFilm(v,(v.etape+.38)/71);
+  // Le studio peut se redimensionner pendant la traversée. Résoudre le
+  // palier demandé avec les coordonnées courantes, sans empiler les gestes.
+  function destination(cible){
+    const s=scenes.find(s=>s.nom===cible.nom);
+    if(!s||cible.lecture==null)return s;
+    const y=Math.min(s.b,s.a+cible.lecture);
+    return {...s,a:y,b:y,lecture:y-s.a};
   }
   function confirmer(v){
     if(!v.lecteur.pret(v.sens>0?v.etape:71-v.etape,v.sens))return;
@@ -145,11 +154,13 @@
     const v=trajet;
     if(!v)return;
     let dt=Math.max(0,Math.min(70,t-v.avant));
-    if(v.tactile&&!v.temps)dt=Math.max(dt,12);
+    // Une inversion commence au milieu du film. Sa première image doit
+    // répondre même si le raf a été horodaté juste avant le contact.
+    if(v.tactile&&v.pente==null)dt=Math.max(dt,12);
     v.avant=t;
     // Une rafale de molette peut accélérer le film tant que les données
     // suivent. À la remontée, les images sont déjà sur la machine.
-    const debit=v.sens>0&&v.etape<71&&(!v.tactile||v.etape>=2&&v.allure===1)
+    const debit=v.sens>0&&v.etape<71&&(!v.tactile||v.etape>=2)
       ? v.lecteur.rythme?.()??1 : 1;
     const allure=debit<1?debit:v.allure;
     v.vitesse+=(allure-v.vitesse)*(1-Math.exp(-dt/105));
@@ -177,14 +188,30 @@
     }
     v.temps+=avance;
     if(v.temps>=v.duree){
+      // L'affiche remplace la vidéo à y=0. Laisser au lecteur le temps
+      // de présenter la dernière pose avant de quitter le plan.
+      if(v.tactile&&v.lecteur&&(!v.blocage||t-v.blocage<8000)&&
+         !v.lecteur.pret(v.sens>0?71:0,0)){
+        if(!v.blocage)v.blocage=t;
+        v.temps=v.duree;
+        pose(v.sens>0?v.fin:1,t);
+        v.lecteur.afficher(t);
+        raf=requestAnimationFrame(tracer);
+        return;
+      }
       trajet=null;pose(v.fin,t);
       v.lecteur?.afficher(t);
+      if(v.apres){
+        const cible=destination(v.apres);
+        if(cible){aller(cible,v.sens,v.suite,true,true);return}
+      }
       derniereFin=performance.now();dernierSens=v.sens;
       v.suite?.();
       return;
     }
     const p=progression(v.temps/v.duree,v);
-    const y=v.depart+(v.fin-v.depart)*p;
+    let y=v.depart+(v.fin-v.depart)*p;
+    if(v.tactile&&v.film&&v.fin===0)y=Math.max(1,y);
     if(v.tactile&&dt>0)v.pente=(y-dernier)/dt;
     if(avance>0)pose(y,t);
     if(v.lecteur){
@@ -193,33 +220,54 @@
     }
     raf=requestAnimationFrame(tracer);
   }
-  function aller(cible,sens,suite=null,tactile=false){
+  function aller(cible,sens,suite=null,tactile=false,rapide=false){
     if(!cible)return;
     const precedent=tactile&&trajet;
     annuler();
-    const depart=scrollY,fin=sens>0?cible.a:cible.b,ecart=Math.abs(fin-depart);
+    const depart=scrollY,h=Math.max(1,scenes[1].a);
+    let apres=null,fin=sens>0?cible.a:cible.b;
+    // Au retour depuis les cartes, rejoindre le décor du combat puis
+    // parcourir les 72 poses sur leur propre horloge, sans pause au studio.
+    if(tactile&&depart>h+2&&fin<h-2){
+      apres=cible;cible=scenes[1];fin=h;
+    }
+    const ecart=Math.abs(fin-depart);
     if(ecart<=2){pose(fin);suite?.();return}
-    const h=Math.max(1,scenes[1].a);
     const film=depart<=h+2&&fin<=h+2;
-    const liaison={};
+    const liaison={sens,tactile};
     if(film)dispatchEvent(new CustomEvent("orbite:depart-duel",{detail:liaison}));
-    let duree,elan;
-    if(precedent){
-      // Une seule courbe, même si les gestes franchissent la limite du
-      // duel. La durée dépend de la distance restante, pas du nombre de gestes.
-      const video=Math.abs(Math.min(fin,h)-Math.min(depart,h));
-      const vues=Math.max(0,ecart-video)/innerHeight;
-      duree=Math.max(105,Math.min(340,218*Math.sqrt(vues))+680*video/h);
-      elan=Math.min(2.4,Math.max(.7,(precedent.pente||0)*duree/(fin-depart)));
+    let duree,elan,sortie=0;
+    if(tactile&&film){
+      duree=2450;
+    }else if(precedent||rapide){
+      // Continuer à travers la première carte sans freiner jusqu'à
+      // l'arrêt, ni repartir d'un coup une fois le combat terminé.
+      const vues=ecart/innerHeight;
+      duree=Math.max(105,Math.min(340,(apres?155:218)*Math.sqrt(vues)));
+      const raccord=Math.min(1.35,2*h*duree/(2450*ecart));
+      elan=rapide?raccord:Math.min(2.4,Math.max(.7,(precedent.pente||0)*duree/(fin-depart)));
+      if(apres)sortie=raccord;
     }else{
-      duree=film?(tactile?Math.max(105,2450*ecart/h):Math.max(250,3850*ecart/h)):
+      duree=film?Math.max(250,3850*ecart/h):
         tactile?Math.min(320,Math.max(100,265*Math.sqrt(ecart/innerHeight))):
         Math.min(1150,Math.max(320,815*Math.sqrt(ecart/innerHeight)));
     }
     const lecteur=liaison.lecteur;
     const etape=lecteur&&!precedent&&Math.abs(ecart-h)<=2?0:71;
-    trajet={nom:cible.nom,lecture:cible.lecture,tactile,depart,fin,sens,film,suite,temps:0,duree,elan,blocage:0,avant:performance.now(),lecteur,etape,allure:1,vitesse:1};
-    if(etape===0)trajet.limite=limitePose(trajet);
+    trajet={nom:cible.nom,lecture:cible.lecture,tactile,depart,fin,sens,film,suite,apres,temps:0,duree,elan,sortie,blocage:0,avant:performance.now(),lecteur,etape,allure:1,vitesse:1};
+    if(tactile&&film){
+      // En inversion, retrouver le temps exact de la pose courante sur
+      // la courbe inverse. Ne relancer ni l'intro ni une nouvelle rampe.
+      const p=Math.max(0,Math.min(1,sens>0?depart/h:1-depart/h));
+      trajet.depart=sens>0?0:h;
+      trajet.temps=tempsFilm(trajet,p);
+      if(lecteur)trajet.etape=Math.round(71*p);
+      if(rapide||precedent){
+        trajet.allure=2;
+        trajet.vitesse=rapide?2:Math.max(1,precedent.vitesse);
+      }
+    }
+    if(trajet.etape<71)trajet.limite=limitePose(trajet);
     dir=sens;
     raf=requestAnimationFrame(tracer);
   }
@@ -244,13 +292,23 @@
     lecture=false;
     if(mesure||!scenes.length){cancelAnimationFrame(mesure);mesurer()}
     if(tactile&&trajet){
-      // Chaque contact décale la destination demandée, même si la caméra
-      // n’a pas encore franchi le premier écran. Aucune file d’attente.
-      const cible=repere(sens,true,trajet.fin);
+      if(trajet.film){
+        // La direction opposée agit sur le plan visible, même si une
+        // rafale visait déjà une carte plus loin dans le studio.
+        if(sens!==trajet.sens)aller(scenes[sens>0?1:0],sens,null,true);
+        else{
+          trajet.allure=2;
+          if(sens>0){
+            const but=trajet.apres&&destination(trajet.apres);
+            const cible=repere(1,true,but?.a??trajet.fin);
+            if(cible)trajet.apres=cible;
+          }
+        }
+        return true;
+      }
+      const inverse=sens!==trajet.sens&&(trajet.apres||trajet.depart<=scenes[1].a+2);
+      const cible=repere(sens,true,inverse?scrollY:trajet.apres?.a??trajet.fin);
       if(cible)aller(cible,sens,null,true);
-      // Si l'accueil est déjà visé, un autre geste accélère la remontée
-      // du film sans la relancer à chaque contact supplémentaire.
-      else if(trajet.film&&trajet.fin===0&&trajet.elan==null)aller(scenes[0],-1,null,true);
       return true;
     }
     if(trajet&&trajet.sens===sens){
