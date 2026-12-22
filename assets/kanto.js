@@ -102,7 +102,9 @@
     frame=0;
     if(mesureRequise){mesureRequise=false;dimensions()}
     const y=window.positionOrbite?.(t)??scrollY;
-    if(y>taille*1.85&&!ciel.classList.contains("pret"))preparerCiel();
+    // Laisser le studio finir ses textures avant de décoder les panoramas
+    // sur téléphone. Le combat est encore opaque à cet endroit.
+    if(y>taille*(mobile.matches?2.45:1.85)&&!ciel.classList.contains("pret"))preparerCiel();
     // Le film est opaque jusqu’au studio. Le panorama sous le film ne
     // nécessite aucun recalcul par image tant que la caméra reste au-dessus.
     const couvert=mouvement.matches&&y<bordFilm;

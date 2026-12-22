@@ -61,7 +61,7 @@
   }
   // Ce préfixe contient les 32 premières images originales du MP4
   // compact. Décoder seulement les voisines de la pose affichée.
-  let debutCompact=null,rafale=false;
+  let debutCompact=null,rafale=false,verifierDepart=null;
   async function ouvrirReserve(){
     const controle=new AbortController();
     const limite=setTimeout(()=>controle.abort(),2200);
@@ -207,7 +207,19 @@
       // Si la HD s'interrompt en cours d'amorce, laisser celle-ci
       // alimenter le lecteur avant de demander uniquement la suite.
       if(src===compact&&ouverture){
-        await ouverture;
+        // Si les deux ouvertures sont muettes au premier geste, le MP4
+        // léger peut encore répondre. Ne pas attendre le délai de 2,2 s
+        // du préfixe. Une réponse complète garde toujours son propre index.
+        if(!telephone.matches||debutCompact)await ouverture;
+        else if(initiale===compact||relai){
+          // Sur un téléphone modeste, la réserve est le premier transfert.
+          // Laisser le temps de l'intro, puis tenter le MP4 si elle se tait.
+          let fin;
+          const attente=initiale===compact?460:220;
+          await Promise.race([ouverture,new Promise(ok=>{fin=setTimeout(ok,attente)})]);
+          clearTimeout(fin);
+          if(initiale===compact&&relai?.amorce&&!debutCompact&&relai.derniere()>=15)await ouverture;
+        }
         // La HD s'est arrêtée. Réutiliser le début du fichier léger
         // immédiatement, sans attendre la réponse HTTP pour la suite.
         if(debutCompact&&relai&&!relai.amorce&&relai.derniere()<31){
@@ -218,16 +230,34 @@
       }
       const controle=new AbortController();
       const transfert={paquet:performance.now(),hdInitiale:initiale===hd&&src===hd};
-      // Sur ordinateur, profiter des images restantes pour amorcer le
-      // secours pendant un silence réseau, avant de vider la réserve.
-      const veille=transfert.hdInitiale?setInterval(()=>{
-        if(document.hidden||calme.matches||!cible||retour)return;
+      // Sur téléphone, tester l'avance dès le geste, avant d'épuiser
+      // les premières images HD. Laisser une connexion active les remplir.
+      function verifier(depart=false){
+        if(document.hidden||calme.matches||retour)return;
         const maintenant=performance.now(),silence=maintenant-transfert.paquet;
+        // Si les premières images HD sont bloquées et que le préfixe
+        // est déjà arrivé, faire le relais pendant l'accueil. Reconstruire
+        // le décodeur au contact retarderait justement la première pose.
+        if(!depart&&!cible){
+          if(telephone.matches&&silence>320&&debutCompact&&relai&&
+             !relai.amorce&&relai.derniere()<15)controle.abort();
+          return;
+        }
+        // Si le contact arrive en même temps que le secours, afficher
+        // d'abord les deux poses HD déjà décodées.
+        if(telephone.matches&&relai&&!relai.amorce&&demande<2&&relai.derniere()>=7)return;
+        if(telephone.matches&&silence>360&&(!relai||relai.derniere()-demande<14||
+            relai.amorce&&silence>520)){
+          controle.abort();
+          return;
+        }
         // Quelques octets isolés ne suffisent pas à décoder une image.
         const stagnant=relai?.amorce?silence>800:
           !telephone.matches&&relai&&maintenant-transfert.groupe>800;
         if(stagnant||(relai?silence>320&&(rafale||relai.epuise()):silence>1200))controle.abort();
-      },100):0;
+      }
+      if(transfert.hdInitiale)verifierDepart=verifier;
+      const veille=transfert.hdInitiale?setInterval(verifier,100):0;
       // Si le transfert progresse encore, ne pas perdre les derniers
       // groupes d'une vidéo presque complète à cause de sa durée totale.
       const attente=src===hd?6500:12000;
@@ -246,6 +276,7 @@
         // du second fichier, y compris sur téléphone.
         if(src!==initiale)relai?.abandon();
       }finally{
+        verifierDepart=null;
         clearInterval(veille);
         if(mobile)clearTimeout(limite);
         else clearInterval(limite);
@@ -430,7 +461,9 @@
       n=Math.min(n,disponible);
       if(retour&&actuel>=0)n=Math.min(n,actuel);
       if(voulu!==n){
-        sens=Math.sign(n-voulu);
+        // Le nouveau décodeur s'ouvre parfois au milieu d'un retour.
+        // Décoder dans le sens du doigt dès le premier groupe.
+        sens=actuel<0&&retour?-1:Math.sign(n-voulu);
         voulu=n;
         for(const [i,f] of memoire)if(horsCache(i,n)){f.close();memoire.delete(i)}
       }
@@ -463,10 +496,11 @@
       if(disponible===71)return 1;
       const avance=disponible-voulu;
       if(voulu<2&&!amorceFragile())return 1;
-      // Garder de l'avance même quand la HD reprend après l'amorce.
-      // Sur téléphone le trajet est plus court, donc amortir les paquets
-      // tardifs sur au moins quatre groupes jusqu'à la fin du transfert.
-      const reserve=telephone.matches?Math.max(16,.60*(71-voulu)):Math.max(14,.72*(71-voulu));
+      // Avec vingt poses disponibles, le téléphone a plus de 650 ms
+      // d'avance à vitesse simple. Ne freiner que sur les groupes qui
+      // restent, indépendamment de la longueur totale du film.
+      if(telephone.matches)return .52+.44*borne((avance-2)/18);
+      const reserve=Math.max(14,.72*(71-voulu));
       return .30+.70*borne((avance-4)/reserve);
     }
     // Au changement de sens tactile, préparer les voisines du retour
@@ -744,6 +778,7 @@
     if(e.detail)e.detail.lecteur=lecteur;
     if(e.detail?.tactile){
       retour=e.detail.sens<0;
+      if(!retour)verifierDepart?.(true);
       relai?.orienter(e.detail.sens);
     }
     // Au retour après une longue visite hors champ, la dernière image

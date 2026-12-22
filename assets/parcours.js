@@ -170,6 +170,15 @@
     // Un geste isolé garde le temps nécessaire aux 72 poses du duel.
     const plafond=v.tactile?(v.film?33:36):v.film&&(v.etape<71||v.allure===1)?49:Infinity;
     let avance=Math.min(pas,plafond);
+    // Au changement de sens, franchir le seuil de l'image voisine dès
+    // le premier rafraîchissement si elle est en mémoire. La limite de
+    // synchronisation ci-dessous reste active et interdit un saut de pose.
+    if(v.inversion&&v.etape<71){
+      v.inversion=false;
+      const image=v.sens>0?v.etape:71-v.etape;
+      if(v.lecteur.pret(image,v.sens))
+        avance=Math.max(avance,tempsFilm(v,(v.etape+.54)/71)-v.temps);
+    }
     // Au toucher comme à la molette, ne compter que le blocage continu de
     // la pose en cours. Les retards de paquets distincts ne s'additionnent
     // jamais et une accélération ne désactive pas la synchronisation.
@@ -261,7 +270,13 @@
       const p=Math.max(0,Math.min(1,sens>0?depart/h:1-depart/h));
       trajet.depart=sens>0?0:h;
       trajet.temps=tempsFilm(trajet,p);
-      if(lecteur)trajet.etape=Math.round(71*p);
+      if(lecteur){
+        // Partager l'arrondi du lecteur, y compris au demi-index exact.
+        // Arrondir la fraction inverse donnerait une image de décalage.
+        const image=Math.round(71*Math.max(0,Math.min(1,depart/h)));
+        trajet.etape=sens>0?image:71-image;
+        trajet.inversion=precedent?.film&&precedent.sens!==sens&&trajet.etape>=2;
+      }
       if(rapide||precedent){
         trajet.allure=2;
         trajet.vitesse=rapide?2:Math.max(1,precedent.vitesse);
