@@ -5,7 +5,6 @@
   const hero=q(".kanto");
   const mouvement=matchMedia("(prefers-reduced-motion:no-preference)");
   const mobile=matchMedia("(max-width:820px)");
-  const telephone=matchMedia("(max-width:540px), (max-width:980px) and (max-height:500px)");
   const nav=q(".nav"),choix=q(".liaisons"),menu=q(".menu-k");
   if(!nav||!choix||!menu)return;
   const liens=tous("a",choix);
@@ -35,7 +34,7 @@
   function preparerCiel(e){
     // Pendant le premier geste le film est opaque. Garder le décodage
     // du panorama hors de la sortie du titre et des cartes de l'accueil.
-    if(e&&telephone.matches&&mouvement.matches&&duel&&
+    if(e&&mouvement.matches&&duel&&
        !e.target.closest?.("a,[data-heure]")&&e.type!=="keydown")return;
     for(const nom of gestes)removeEventListener(nom,preparerCiel);
     ciel.classList.add("pret");

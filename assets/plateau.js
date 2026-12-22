@@ -151,8 +151,7 @@
     if(approche||dernierePose!==u){
       // L’ancre est arrondie au pixel par le navigateur. Une fraction de pixel
       // ne doit pas laisser les flèches et les cartes sous pointer-events:none.
-      scene.classList.toggle("arrivee",approche&&(!telephone.matches||y<depart-1));
-      scene.style.transform=approche&&!telephone.matches?"translate3d(0,"+(y-depart)+"px,0)":"";
+      scene.classList.toggle("arrivee",approche&&y<depart-1);
       op(direct,courbe(.828,1,u));
       if(direct.inert!==(u<.975))direct.inert=u<.975;
     }
@@ -192,12 +191,21 @@
   }
   function prevoir(){
     if(!moteur&&!retard)return;
-    const y=scrollY;
-    if(retard&&!document.hidden){
+    if(document.hidden){
+      if(raf)cancelAnimationFrame(raf);
+      raf=0;dansLeChamp=false;position=-2;toileVide=false;
+      return;
+    }
+    if(!raf)raf=requestAnimationFrame(image);
+  }
+  // Lire la position avec la vidéo, une seule fois par rafraîchissement.
+  // Un événement de défilement ne force plus de calcul de mise en page.
+  function situer(y){
+    if(retard){
       const affichage=y>=depart-1&&y<depart+course+h?"block":"";
       if(affiche.style.display!==affichage)affiche.style.display=affichage;
     }
-    if(!moteur)return;
+    if(!moteur)return false;
     const apres=y>depart+course+h*.5;
     if(boutique!==apres){
       boutique=apres;
@@ -205,15 +213,13 @@
     }
     dansLeChamp=procheDuStudio(y);
     if(!dansLeChamp){
-      if(raf)cancelAnimationFrame(raf);
       // Si un retour rapide a interrompu un effacement en attente du
       // worker, le redemander à la prochaine entrée avant les cartes.
-      raf=0;position=-2;toileVide=false;
-      if(h&&w&&!document.hidden&&(dernierePose!==0||y>=depart))raccorder(y);
-      if(!document.hidden)afficherChoix(!apres||calme.matches);
-      return;
+      position=-2;toileVide=false;
+      if(h&&w&&(dernierePose!==0||y>=depart))raccorder(y);
+      afficherChoix(!apres||calme.matches);
     }
-    if(!raf)raf=requestAnimationFrame(image);
+    return dansLeChamp;
   }
   function decaler(sens){
     origine=angle;but+=sens;temps=performance.now();position=-2;
@@ -346,7 +352,7 @@
   function image(t){
     raf=0;
     const defilement=window.positionOrbite?.(t)??scrollY, reduit=calme.matches;
-    if(!procheDuStudio(defilement))return;
+    if(!situer(defilement))return;
     // Une position de défilement donne la même pose dans les deux sens.
     const p=reduit?0:cadrage(clamp((defilement-depart)/course));
     const u=raccorder(defilement);
@@ -536,8 +542,7 @@
     importer.hidden=typeof createImageBitmap!=="function";
     precedent=-1;
     section.classList.add("prete");
-    if(telephone.matches)requestAnimationFrame(()=>dimensions());
-    else dimensions();
+    requestAnimationFrame(()=>dimensions());
   }
   function afficheSeule(){
     clearTimeout(delaiAffiche);delaiAffiche=0;
@@ -670,16 +675,15 @@
     else if(moteur)dimensions();
   });
   calme.addEventListener("change",dimensions);
-  // Amorcer le worker lorsque la galerie est chargée sur grand écran.
-  // Le téléphone et les modes économes attendent un geste de navigation.
+  // Priorité au premier dessin du film et à la sortie de la galerie.
   const gestes=["wheel","touchstart","pointerdown","keydown","scroll","hashchange","orbite:depart-duel"];
-  const auDepart=()=>!location.hash||location.hash==="#contenu"||(telephone.matches&&location.hash==="#duel");
+  const auDepart=()=>!location.hash||location.hash==="#contenu"||location.hash==="#duel";
   let preparation=false,attente=0;
   function preparer(e){
     if(preparation)return;
     // Laisser le début du duel et les premiers gestes au lecteur vidéo.
     // Les liens directs et les sauts de position gardent la priorité.
-    const debut=telephone.matches&&!calme.matches&&scrollY<innerHeight*2&&auDepart();
+    const debut=!calme.matches&&scrollY<innerHeight*2&&auDepart();
     if(e&&debut&&(e.type==="pointerdown"||e.type==="touchstart"))return;
     // La galerie animée et le film se superposent pendant le premier
     // écran. Lancer les textures juste après, même sur une machine lente
@@ -708,11 +712,5 @@
   else {
     for(const nom of gestes)addEventListener(nom,preparer,{passive:true});
     addEventListener("pageshow",e=>{if(e.persisted&&scrollY>0)preparer()});
-    if(window.requestIdleCallback&&window.Worker&&toile.transferControlToOffscreen&&
-       !navigator.connection?.saveData&&matchMedia("(min-width:960px) and (hover:hover)").matches){
-      addEventListener("load",()=>requestIdleCallback(()=>{
-        if(!document.hidden&&!calme.matches)preparer();
-      }),{once:true});
-    }
   }
 })();

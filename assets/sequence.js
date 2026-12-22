@@ -29,6 +29,15 @@
     dernierPlan.remove();dernierPlan=null;cadre.classList.remove("relai");
   }
   const tentatives=new Set();
+  // Le lecteur HTML peut coûter une conversion HD par lecture des couleurs.
+  // Prélever plutôt ces couleurs dans une petite grille de 9 × 8 poses.
+  let palette=null;
+  function preparerPalette(){
+    if(palette||!etroit||calme.matches||economiser)return;
+    palette=new Image();
+    palette.decoding="async";palette.fetchPriority="low";
+    palette.src="/Site-Pokemon/assets/teintes-duel.webp";
+  }
   // Ne créer un deuxième lecteur qu'en cas de panne du décodeur. Le
   // navigateur peut alors réutiliser les octets déjà reçus, même hors ligne.
   function natif(){
@@ -45,9 +54,11 @@
       demande=reflet=-1;
       film.src=src;
     }
+    preparerPalette();
     chercher();
   }
-  async function recevoir(reponse){
+  async function recevoir(reponse,transfert){
+    transfert.paquet=performance.now();
     const taille=Number(reponse.headers.get("Content-Length"));
     if(!reponse.body?.getReader||!Number.isSafeInteger(taille)||
         taille<4096||taille>8*1024*1024||reponse.headers.has("Content-Encoding")){
@@ -61,12 +72,13 @@
       while(true){
         const {value,done}=await lecture.read();
         if(done)break;
+        transfert.paquet=performance.now();
         source.set(value,recu);
         const avant=recu;
         recu+=value.byteLength;
         // Certains navigateurs n'indiquent pas le débit. Mesurer seulement
         // le transfert, hors temps de réponse et après plusieurs paquets.
-        const ms=performance.now()-debut;
+        const ms=transfert.paquet-debut;
         if(url===hd&&ms>400&&recu<320000&&recu<ms*500&&recu<taille){
           lecture.cancel().catch(()=>{});
           throw Error("Débit insuffisant pour la HD");
@@ -88,17 +100,26 @@
       natif();return;
     }
     preparation=true;
+    const avecSecours=url===hd;
     for(const src of [url,url===hd?compact:hd]){
       url=src;
       const controle=new AbortController();
+      const transfert={paquet:performance.now()};
+      // Un flux bloqué peut ne renvoyer ni erreur ni données. Ne quitter
+      // la HD que si le geste arrive au bout des images déjà reçues.
+      const veille=avecSecours&&src===hd?setInterval(()=>{
+        if(document.hidden||calme.matches||!cible||retour)return;
+        const silence=performance.now()-transfert.paquet;
+        if(relai?silence>320&&relai.epuise():silence>1200)controle.abort();
+      },100):0;
       const limite=setTimeout(()=>controle.abort(),src===hd?6500:12000);
       try{
         const reponse=await fetch(src,{signal:controle.signal});
         if(!reponse.ok)throw Error("Vidéo indisponible");
-        fichier=await recevoir(reponse);
+        fichier=await recevoir(reponse,transfert);
         break;
       }catch{relai?.abandon()}
-      finally{clearTimeout(limite)}
+      finally{clearInterval(veille);clearTimeout(limite)}
     }
     preparation=false;
     if(!relai)natif();
@@ -146,7 +167,7 @@
     const ctx=toile.getContext("2d",{alpha:false});
     if(!ctx)return;
     let voulu=0,actuel=-1,lecture=false,ferme=false,sens=1,delai=0,sorties=0;
-    // Sur un téléphone dont les conversions couleur sont coûteuses, les
+    // Sur un appareil dont les conversions couleur sont coûteuses, les
     // préparer hors du fil des gestes. Jamais plus de deux images d'avance,
     // aucune attente au rendu, même si le navigateur bloque le worker.
     const pret=new Map();
@@ -271,7 +292,7 @@
         for(const [i,f] of memoire)if(horsCache(i,n)){f.close();memoire.delete(i)}
       }
       if(actuel!==n&&memoire.has(n)){
-        const debut=mesurerCout&&telephone.matches?performance.now():0;
+        const debut=mesurerCout?performance.now():0;
         const dessin=pret.get(n);
         try{ctx.drawImage(dessin||memoire.get(n),0,0)}catch{
           if(!dessin){abandon();return}
@@ -290,7 +311,8 @@
     addEventListener("pagehide",e=>{
       if(!e.persisted){ferme=true;clearTimeout(delai);nettoyer();if(dec.state!=="closed")dec.close()}
     });
-    relai={montrerPose,alimenter,abandon,toile,nettoyer};
+    const epuise=()=>disponible<71&&Math.round(cible/fin*71)>=disponible-2;
+    relai={montrerPose,alimenter,abandon,toile,nettoyer,epuise};
     alimenter(recu);
   }
 
@@ -312,6 +334,13 @@
       // Sur le lecteur HTML, une seule copie vidéo suffit aussi. Garder
       // la même échelle que les deux bandes de 100 × 80 pixels.
       if(source===film){
+        preparerPalette();
+        if(palette?.naturalWidth===450&&palette.naturalHeight===640&&
+           Math.round(film.duration*cadence)===72&&pose>=0&&pose<72){
+          c.drawImage(palette,(pose%9)*50,Math.floor(pose/9)*80,50,80,0,0,100,160);
+          reflet=pose;
+          return;
+        }
         if(!vignette){
           const apercu=document.createElement("canvas");
           apercu.width=100;apercu.height=Math.ceil(80/.225);
@@ -333,6 +362,7 @@
   let attendu=0;
   function verifierFond(){
     if(!etroit||!film.requestVideoFrameCallback||attendu)return;
+    if(palette?.naturalWidth===450&&palette.naturalHeight===640)return;
     attendu=film.requestVideoFrameCallback((_,image)=>{
       attendu=0;
       if(!projete||!etroit||film.seeking)return;
@@ -350,15 +380,7 @@
   // change, sans repeindre le dégradé à chaque image d'entrée ou de sortie.
   const voile=document.createElement("div");
   voile.className="teinte-duel";
-  function calques(){
-    if(telephone.matches){
-      cadre.style.removeProperty("--ombre-duel");
-      plan.after(voile);
-    }else voile.remove();
-    demander();
-  }
-  telephone.addEventListener("change",calques);
-  if(telephone.matches)plan.after(voile);
+  plan.after(voile);
   const borne=x=>Math.max(0,Math.min(x,1));
   function passage(a,b,t){
     const p=borne((t-a)/(b-a));
@@ -452,9 +474,7 @@
     const ombre=calme.matches?0:passage(-1.07,-.12,avance)*.28;
     const a=String(+(1-sortie).toFixed(4));
     const densite=String(+ombre.toFixed(3));
-    if(voile.parentNode){
-      if(voile.style.opacity!==densite)voile.style.opacity=densite;
-    }else if(cadre.style.getPropertyValue("--ombre-duel")!==densite)cadre.style.setProperty("--ombre-duel",densite);
+    if(voile.style.opacity!==densite)voile.style.opacity=densite;
     if(cadre.style.opacity!==a)cadre.style.opacity=a;
     const vue=sortie===1?"hidden":"";
     const reprise=!vue&&cadre.style.visibility==="hidden";

@@ -104,7 +104,7 @@
   function annuler(){
     clearTimeout(relance);
     if(raf)cancelAnimationFrame(raf);
-    raf=0;trajet=null;
+    raf=0;trajet=null;instant=-1;
   }
   // Les rappels d'une même image reçoivent le même horodatage. Relire
   // scrollY après chaque transformation force une mise en page synchrone.
@@ -113,7 +113,7 @@
   function pose(y,t=-1){
     scrollTo({top:y,behavior:"instant"});
     dernier=scrollY;
-    instant=telephone.matches?t:-1;
+    instant=t;
   }
   // Rampe courte puis vitesse constante pour tenir la cadence du film.
   function progression(t,v){
