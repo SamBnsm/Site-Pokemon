@@ -441,17 +441,11 @@
     function rythme(){
       if(disponible===71)return 1;
       const avance=disponible-voulu;
-      if(telephone.matches){
-        // En attendant la suite de l'amorce, étaler la marge sur le
-        // premier mouvement plutôt que de s'arrêter à l'image 31.
-        if(amorce)return .4+.6*borne((avance-3)/32);
-        return .52+.48*borne(avance/12);
-      }
       if(voulu<2&&!amorceFragile())return 1;
-      // Sur PC, répartir l'attente selon la part du film restant déjà
-      // reçue. Garder un groupe d'avance pour absorber les arrivées
-      // irrégulières et reprendre la pleine vitesse une fois en mémoire.
-      const reserve=Math.max(14,.72*(71-voulu));
+      // Garder de l'avance même quand la HD reprend après l'amorce.
+      // Sur téléphone le trajet est plus court, donc amortir les paquets
+      // tardifs sur au moins quatre groupes jusqu'à la fin du transfert.
+      const reserve=telephone.matches?Math.max(16,.60*(71-voulu)):Math.max(14,.72*(71-voulu));
       return .30+.70*borne((avance-4)/reserve);
     }
     relai={montrerPose,alimenter,abandon,toile,nettoyer,epuise,enReserve,rythme,amorce};
