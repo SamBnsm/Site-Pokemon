@@ -465,8 +465,12 @@
           dec.flush().then(()=>{
             clearTimeout(delai);
             lecture=false;
-            if(sorties===avant){abandon();return}
-            if(!ferme)montrerPose(indexPose(cible));
+            if(ferme)return;
+            // Un groupe partiel réclamait en boucle l'image manquante.
+            // Compter les sorties avant le filtrage du cache, car le sens
+            // du geste peut changer pendant le décodage de ces quatre images.
+            if(sorties-avant<lot.images.length){abandon();return}
+            montrerPose(indexPose(cible));
           }).catch(abandon);
         }catch{abandon()}
         break;
@@ -678,7 +682,9 @@
     const s=(n+.5)/cadence;
     if(demande!==n){
       demande=n;
-      if(Math.abs(film.currentTime-s)>.51/cadence){
+      // Si seules les métadonnées sont disponibles, demander explicitement
+      // la première image même quand la position initiale est déjà à zéro.
+      if(film.readyState<2||Math.abs(film.currentTime-s)>.51/cadence){
         try{film.currentTime=s;verifierFond()}catch{repli()}
         return;
       }
@@ -767,7 +773,11 @@
       // Une recherche hors tampon peut interrompre le téléchargement et
       // relancer plusieurs requêtes de plage lors d'une remontée immédiate.
       if(film.networkState===film.NETWORK_LOADING){
-        const plages=film.buffered,suivant=(n+sens+.5)/cadence;
+        // Certains lecteurs WebKit ne publient aucune plage de tampon
+        // alors qu'ils annoncent des données disponibles et savent chercher.
+        const suivant=(n+sens+.5)/cadence;
+        let plages=film.buffered;
+        if(!plages.length&&film.readyState>=3)plages=film.seekable;
         for(let i=0;i<plages.length;i++){
           if(plages.start(i)<=suivant&&suivant<=plages.end(i))return true;
         }

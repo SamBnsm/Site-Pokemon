@@ -1,0 +1,540 @@
+<!doctype html>
+<!-- Fichier généré par scripts/construire_collection.py à partir de data/catalogue.json. Ne pas le modifier à la main. -->
+<html lang="fr" data-demo-statique>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>[NOM] — Accessoires pour cartes Pokémon</title>
+  <meta name="description" content="Découvrez Orbite, trois accessoires pour exposer, transporter et ranger vos cartes Pokémon.">
+  <meta name="robots" content="noindex, nofollow">
+  <meta property="og:title" content="[NOM] — Accessoires pour cartes Pokémon">
+  <meta property="og:description" content="Découvrez Orbite, trois accessoires pour exposer, transporter et ranger vos cartes Pokémon.">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:site_name" content="[NOM]">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="/Site-Pokemon/assets/signe.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/Site-Pokemon/assets/boutique.css" fetchpriority="high">
+  <link rel="preload" as="image" href="/Site-Pokemon/assets/duel-orbite.webp" fetchpriority="high">
+  <link rel="preload" as="fetch" href="/Site-Pokemon/assets/duel-amorce.bin" crossorigin fetchpriority="high" media="(max-width: 540px) and (prefers-reduced-motion: no-preference), (max-width: 980px) and (max-height: 500px) and (prefers-reduced-motion: no-preference)">
+  <link rel="preload" as="image" media="(max-width: 680px) and (max-resolution: 2dppx)" href="/Site-Pokemon/assets/apercu-200.svg" fetchpriority="high">
+  <link rel="preload" as="image" media="(width > 680px), (resolution > 2dppx)" href="/Site-Pokemon/assets/mew-200.svg" fetchpriority="high">
+  <script defer src="/Site-Pokemon/assets/intro.js"></script>
+  <script defer src="/Site-Pokemon/assets/sequence.js"></script>
+  <script defer src="/Site-Pokemon/assets/plateau.js"></script>
+  <link rel="preload" href="/Site-Pokemon/assets/barlow.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/Site-Pokemon/assets/dm.woff2" as="font" type="font/woff2" crossorigin>
+  <script src="/Site-Pokemon/assets/panier.js" defer></script>
+  <script src="/Site-Pokemon/assets/studio.js" defer></script>
+  <script src="/Site-Pokemon/assets/collection.js" defer></script>
+  <script src="/Site-Pokemon/assets/kanto.js" defer></script>
+  <script src="/Site-Pokemon/assets/orbite.js" defer></script>
+  <script src="/Site-Pokemon/assets/gestes.js" defer></script>
+  <script src="/Site-Pokemon/assets/lecture.js" defer></script>
+  <script src="/Site-Pokemon/assets/navigation.js" defer></script>
+  <script src="/Site-Pokemon/assets/apercu.js" defer></script>
+  <script src="/Site-Pokemon/assets/pointeur.js" defer></script>
+  <script src="/Site-Pokemon/assets/parcours.js" defer></script>
+<script src="./mesures.js" defer></script></head>
+<body>
+  <a class="evitement" href="#contenu">Aller au contenu</a>
+
+  <header class="nav">
+    <a class="marque" href="#contenu" aria-label="[NOM], accueil">
+      <svg class="sceau" aria-hidden="true" viewBox="0 0 42 42" width="38" height="38">
+        <g transform="rotate(-23 21 21)"><path fill="#ff6137" d="M1 18a20.2 20.2 0 0 1 40 0H30a9.6 9.6 0 0 0-18 0Z"/>
+        <path fill="currentColor" d="M1 24a20.2 20.2 0 0 0 40 0H30a9.6 9.6 0 0 1-18 0Z"/>
+        <path fill="currentColor" d="M21 13Q22 20 29 21Q22 22 21 29Q20 22 13 21Q20 20 21 13"/></g>
+      </svg><span>[NOM]</span>
+    </a>
+    <button class="menu-k" aria-controls="navigation" aria-expanded="false" aria-label="Menu" type="button" hidden><i></i><i></i></button>
+    <nav class="liaisons" aria-label="Navigation principale" id="navigation">
+      <a href="#contenu" aria-current="location">Kanto</a>
+      <a href="#duel">Duel</a>
+      <a href="#energies">Studio 3D</a>
+      <a href="#collection">Collection</a>
+      <a href="#aide">FAQ</a>
+    </nav>
+
+    <button class="ouvrir-guide" type="button" aria-expanded="false" aria-controls="guide-orbite" aria-label="Explorer la boutique" title="Explorer la boutique" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
+        <rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/>
+        <rect x="3" y="14" width="7" height="7" rx="2"/><path d="M17.5 13v9m-4.5-4.5h9"/></svg>
+    </button>
+    <nav id="guide-orbite" class="guide-orbite" aria-label="Explorer la boutique" inert hidden>
+      <div><small>Explorez</small>
+        <a href="#contenu">Kanto</a><a href="#duel">Le duel</a><a href="#energies">Studio 3D</a>
+      </div>
+      <div class="guide-collection">
+        <a href="#collection"><small>Collection Orbite</small><span aria-hidden="true">↗</span></a>
+        <a href="#produit-socle-arc" data-index="Exposer ARC-01 Une carte à la verticale, portée par un arc translucide.">
+          <img width="220" height="128" data-vignette="/Site-Pokemon/assets/arc-detail.jpg" alt="" decoding="async">
+          <b>Socle Arc</b><small>18,00 €</small></a><a href="#produit-etui-halo" data-index="Transporter HAL-01 Un étui individuel pour emporter sa carte favorite.">
+          <img width="220" height="128" data-vignette="/Site-Pokemon/assets/halo-detail.webp" alt="" decoding="async">
+          <b>Étui Halo</b><small>12,00 €</small></a><a href="#produit-classeur-orbite" data-index="Ranger ORB-01 Les cartes d’une même collection, réunies dans un classeur.">
+          <img width="220" height="128" data-vignette="/Site-Pokemon/assets/classeur-detail.webp" alt="" decoding="async">
+          <b>Classeur Orbite</b><small>32,00 €</small></a>
+      </div>
+      <div><small>Services</small>
+        <a href="#livraison-retours">Livraison et retours</a><a href="#contact">Contact</a><a href="#aide">Questions fréquentes</a>
+      </div>
+    </nav>
+    <button class="ouvrir-recherche" type="button" aria-haspopup="dialog" aria-controls="recherche" aria-label="Rechercher" aria-keyshortcuts="/" title="Rechercher ( / )" hidden>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5" stroke-linecap="round"/></svg>
+    </button>
+    <button class="audio" aria-label="Activer le son" title="Activer le son" type="button" aria-pressed="false" hidden><svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-linecap="round" stroke-width="2" aria-hidden="true"><path d="M3 10v4M7.5 6v12M12 3v18M16.5 7v10M21 10v4"/></svg></button>
+    <a class="nav-panier" href="#panier" aria-label="Panier" data-panier-lien><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4.6 9.2h14.8l-1.3 9.9a2 2 0 0 1-2 1.7H7.9a2 2 0 0 1-2-1.7z"/><path d="M8.4 9.2a3.6 3.6 0 0 1 7.2 0"/><path d="M9.4 13.2v3.2M14.6 13.2v3.2"/></svg><span class="nav-panier-texte">Panier</span><span class="nav-panier-compte" data-panier-compte hidden>0</span></a>
+    <section class="apercu-panier" id="apercu-panier" hidden aria-label="Aperçu du panier"></section>
+  </header>
+
+  <dialog id="recherche" class="recherche" aria-labelledby="titre-recherche">
+    <div class="recherche-entete">
+      <label id="titre-recherche" for="mot-recherche">Rechercher</label>
+      <button type="button" aria-label="Fermer la recherche">×</button>
+    </div>
+    <input autofocus id="mot-recherche" type="search" autocomplete="off" placeholder="Accessoire, usage, rubrique…" aria-controls="resultats">
+    <p role="status" aria-atomic="true"></p>
+    <ul id="resultats" aria-label="Suggestions"></ul>
+  </dialog>
+
+  <div class="journee" aria-hidden="true">
+    <picture class="ciel-jour">
+      <source media="(max-aspect-ratio: 2/3)" srcset="/Site-Pokemon/assets/kanto-matin.svg">
+      <img alt="" width="1672" height="941" src="/Site-Pokemon/assets/kanto-aube.svg" loading="lazy" decoding="async" fetchpriority="high">
+    </picture>
+    <div class="ciel-soir"></div>
+    <div class="ciel-nuit"></div>
+    <div class="contrejour"></div>
+    <div class="rayonnement"></div>
+    <div class="horizon"><div class="astre"><i></i></div></div>
+    <div class="ombre-lecture"></div>
+  </div>
+  <main id="contenu" tabindex="-1" class="accueil">
+    <div class="galerie-duel cinema">
+      <div class="fond-duel" aria-hidden="true">
+        <div class="fenetre-duel">
+          <canvas class="prolongement" width="100" height="160"></canvas>
+          <div class="plan-duel">
+            <img class="tirage" src="/Site-Pokemon/assets/duel-orbite.webp" width="1280" height="720" alt="" decoding="async" fetchpriority="high">
+            <video muted playsinline preload="none" disablepictureinpicture tabindex="-1"
+                   data-film="/Site-Pokemon/assets/duel-orbite.mp4" data-fps="24" data-fin="1"></video>
+          </div>
+          <div class="duellistes">
+            <div class="psy"><span><i></i>Nº 150</span><strong>Mewtwo</strong></div>
+            <div class="spectre"><span><i></i>Nº 094</span><strong>Ectoplasma</strong></div>
+          </div>
+        </div>
+      </div>
+    <section class="kanto" aria-labelledby="titre-principal">
+      <div class="ecrin" aria-hidden="true">
+        <div class="aura-trio"></div>
+        <div class="couronne">
+          <div class="orbite-lum"><i></i><b></b></div>
+          <div class="orbite-lum"><i></i><b></b></div>
+          <div class="anneau-fin"></div>
+        </div>
+      </div>
+      <div class="voute">
+        <p><span>Pokémon</span><i></i> Écarlate et Violet – 151</p>
+        <h1 id="titre-principal">
+          <span class="sr">Kanto</span>
+          <svg class="lettrage" viewBox="0 0 1092 208" aria-hidden="true" fill="currentColor" focusable="false">
+            <g transform="translate(32 4) skewX(-9)" fill-rule="evenodd">
+              <path d="M0 0H67V76L128 0H204L119 97L181 200H103L64 130V200H0Z"/>
+              <g transform="translate(30)"><path d="M155 200L242 0H327L390 200H317L308 167H239L226 200ZM256 119H298L282 56Z"/></g>
+              <g transform="translate(43)"><path d="M386 200V0H451L524 97V0H589V200H530L451 97V200Z"/></g>
+              <g transform="translate(43)"><path d="M598 0H795V56H730V200H663V56H598Z"/></g>
+              <g transform="translate(62)"><path d="M881 -3C951 -3 992 36 992 99C992 163 951 203 881 203C813 203 772 163 772 99C772 36 813 -3 881 -3ZM881 54C853 54 841 73 841 99C841 128 854 146 881 146C907 146 922 128 922 99C922 73 908 54 881 54Z"/></g>
+            </g>
+          </svg>
+        </h1>
+      </div>
+      <div class="trio"><button type="button" class="fiche-kanto tortank" data-nom="Tortank-ex" data-numero="200"
+                  data-artiste="Mitsuhiro Arita" data-type="Eau" data-pv="330" aria-haspopup="dialog">
+            <picture><source media="(max-width: 680px) and (max-resolution: 2dppx)" srcset="/Site-Pokemon/assets/apercu-200.svg"><img class="portrait" src="/Site-Pokemon/assets/mew-200.svg" alt="Tortank-ex 200/165, Eau, 330 PV" width="600" height="825" fetchpriority="high"></picture>
+            <span class="sr">Agrandir la carte</span>
+          </button><button type="button" class="fiche-kanto dracaufeu" data-nom="Dracaufeu-ex" data-numero="199"
+                  data-artiste="miki kudo" data-type="Feu" data-pv="330" aria-haspopup="dialog">
+            <picture><source media="(max-width: 680px) and (max-resolution: 2dppx)" srcset="/Site-Pokemon/assets/apercu-199.svg"><img class="portrait" src="/Site-Pokemon/assets/mew-199.svg" alt="Dracaufeu-ex 199/165, Feu, 330 PV" width="600" height="825" fetchpriority="auto"></picture>
+            <span class="sr">Agrandir la carte</span>
+          </button><button type="button" class="fiche-kanto florizarre" data-nom="Florizarre-ex" data-numero="198"
+                  data-artiste="Yoriyuki Ikegami" data-type="Plante" data-pv="340" aria-haspopup="dialog">
+            <picture><source media="(max-width: 680px) and (max-resolution: 2dppx)" srcset="/Site-Pokemon/assets/apercu-198.svg"><img class="portrait" src="/Site-Pokemon/assets/mew-198.svg" alt="Florizarre-ex 198/165, Plante, 340 PV" width="600" height="825" fetchpriority="auto"></picture>
+            <span class="sr">Agrandir la carte</span>
+          </button></div>
+      <dialog class="loupe" aria-labelledby="titre-loupe">
+        <button type="button" class="fermer" aria-label="Fermer la visionneuse" autofocus>×</button>
+        <div class="agrandissement">
+          <img alt="" width="600" height="825">
+          <div class="notice">
+            <p class="edition">Écarlate et Violet – 151</p>
+            <h2 id="titre-loupe"></h2>
+            <p class="reference"></p>
+            <p class="auteur"></p>
+            <p class="usage">Carte de présentation · Non vendue</p>
+            <div class="parcourir">
+              <button type="button" class="avant" aria-label="Illustration précédente"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 12h17M13 4l8 8-8 8"/></svg></button>
+              <span class="rang" aria-live="polite"></span>
+              <button type="button" class="apres" aria-label="Illustration suivante"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 12h17M13 4l8 8-8 8"/></svg></button>
+            </div>
+          </div>
+        </div>
+      </dialog>
+      <div class="acces-kanto">
+        <a class="invitation" href="#collection"><span>Voir les accessoires</span><i><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 12h17M13 4l8 8-8 8"/></svg></i></a>
+      </div>
+      <a class="descendre" href="#duel">
+        <span class="souris" aria-hidden="true"><i></i></span>Défiler
+      </a>
+      <div class="heures" role="group" aria-label="Accès par moment de la journée" hidden>
+        <span class="moment">Heure de Kanto</span>
+        <div class="cadran">
+          <button type="button" data-heure="aube" aria-label="Matin · Studio 3D" title="Matin · Studio 3D">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.3"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg>
+          </button>
+          <button type="button" data-heure="soir" aria-label="Crépuscule · Collection" title="Crépuscule · Collection">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6.5 15a5.5 5.5 0 0 1 11 0M2 15h20M5 19h14M12 6V3M2 9l2 1m16 0 2-1M6.5 5l1 2m9 0 1-2"/></svg>
+          </button>
+          <button type="button" data-heure="nuit" aria-label="Nuit · Bas de page" title="Nuit · Bas de page">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.9 14.3A8.5 8.5 0 0 1 9.7 4.1a8.6 8.6 0 1 0 10.2 10.2ZM17 3v5m-2.5-2.5h5"/></svg>
+          </button>
+        </div>
+      </div>
+    </section>
+      <div id="duel" tabindex="-1">
+        <p class="sr">Mewtwo et Ectoplasma foncent l’un vers l’autre au-dessus d’une vallée volcanique. Leurs attaques se heurtent. Faites défiler vers le bas pour voir le duel jusqu’au bout, ou vers le haut pour revenir au début.</p>
+      </div>
+    </div>
+    <section class="ouverture" id="energies" tabindex="-1" aria-label="Protections de cartes en 3D">
+      <div class="paliers" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="plateau">
+        <div class="acier"></div>
+        <div class="fournaise"></div>
+        <div class="poudre"></div>
+        <div class="halo-sol"></div>
+        <div class="manifeste" aria-hidden="true"><span>Vos cartes</span><span>Votre style</span></div>
+        <div class="affiche" aria-hidden="true"></div>
+        <canvas id="orbite" aria-hidden="true"></canvas>
+        <div class="choix">
+          <button type="button" class="recul" aria-label="Protection précédente"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 12h17M13 4l8 8-8 8"/></svg></button>
+          <button type="button" class="suite" aria-label="Protection suivante"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 12h17M13 4l8 8-8 8"/></svg></button>
+          <div class="sous-titre">
+            <p class="identite">Accessoires pour cartes Pokémon</p>
+            <a class="focus-article" href="#produit-socle-arc" aria-live="polite">Socle Arc</a>
+          </div>
+        </div>
+        <div class="recadrage" aria-hidden="true">
+          <div class="passage"><small>01 &nbsp; / &nbsp; Collection Orbite</small><strong></strong><p></p></div>
+          <div class="passage"><small>02 &nbsp; / &nbsp; Le geste</small><strong></strong><p></p></div>
+          <div class="passage"><small>03 &nbsp; / &nbsp; Le détail</small><strong></strong><p></p></div>
+          <div class="passage"><small>04 &nbsp; / &nbsp; La série</small><strong>Trois<br>objets</strong><p>Un socle, un étui et un classeur pour vos cartes préférées.</p></div>
+          <div class="jalons"><i>01</i><i>02</i><i>03</i><i>04</i></div>
+        </div>
+        <div class="guide">
+          <input type="file" id="scan-local" hidden accept="image/jpeg,image/png,image/webp" aria-label="Photo verticale de ma carte">
+          <button type="button" class="importer" hidden>＋ Ma carte en 3D</button>
+          <span class="retour-import" role="status"></span>
+        </div>
+        <a class="direct" href="#collection">Collection <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 12h17M13 4l8 8-8 8"/></svg></a>
+      </div>
+    </section>
+    <section class="galaxie" id="collection" tabindex="-1" aria-label="Collection Orbite">
+
+    <section class="chapitre produit--electrik" data-produit id="produit-socle-arc" tabindex="-1" aria-labelledby="nom-socle-arc">
+
+      <div class="index-collection">
+        <p>La collection <span>(03)</span></p>
+        <nav aria-label="Accès rapide aux produits"><a href="#produit-socle-arc" data-carte="ARC-01" data-usage="Exposer">Socle Arc</a><a href="#produit-etui-halo" data-carte="HAL-01" data-usage="Transporter">Étui Halo</a><a href="#produit-classeur-orbite" data-carte="ORB-01" data-usage="Ranger">Classeur Orbite</a></nav>
+      </div>
+      <div class="plan">
+        <figure class="satellite">
+          <span class="disque" aria-hidden="true"></span>
+          <span class="grille" aria-hidden="true"></span>
+          <span class="indice" aria-hidden="true">01</span>
+          <div class="volume"><img src="/Site-Pokemon/assets/arc-plan.svg" decoding="async" loading="lazy" fetchpriority="low" width="720" height="680" alt="Le Socle Arc : un pied translucide en forme d’arc tient une carte à la verticale dans sa fente."></div>
+          <span class="mesure" aria-hidden="true">+ &nbsp; ARC-01</span>
+        </figure>
+        <div class="achat">
+          <p class="etiquette"><svg viewBox="0 0 48 24" aria-hidden="true" fill="currentColor"><path d="M0 24 16 0h8L8 24Zm12 0L28 0h8L20 24Zm12 0L40 0h8L32 24Z"/></svg> Exposer</p>
+          <h2 id="nom-socle-arc">Socle Arc</h2>
+          <p class="resume-produit">Une carte à la verticale, portée par un arc translucide.</p>
+          <p class="inventaire">1 socle · Carte non incluse</p>
+          <div class="tarif">
+            <strong><span class="sr">Prix </span>18,00 €</strong>
+            <button type="button" class="bouton" data-panier-ajout data-reference="ARC-01" data-nom="Socle Arc" aria-label="Ajouter au panier — Socle Arc">Ajouter au panier <span aria-hidden="true">＋</span></button>
+          </div>
+          <p role="status" class="fiche-confirmation" data-panier-confirmation></p>
+          <details class="mode-emploi">
+            <summary>Voir de près</summary>
+            <div class="macro-cadre"><img src="/Site-Pokemon/assets/arc-detail.jpg" loading="lazy" decoding="async" fetchpriority="low" width="1200" height="900" alt="Rendu 3D. Vue rapprochée du Socle Arc : le bas de la carte descend dans la fente du pied et reste visible à travers la matière translucide."></div>
+            <p>Glissez la carte dans la fente. Son bord inférieur reste visible à travers l’arc translucide.</p>
+          </details>
+        </div>
+      </div>
+
+    </section>
+    <section class="chapitre produit--eau" data-produit id="produit-etui-halo" tabindex="-1" aria-labelledby="nom-etui-halo">
+
+      <div class="plan">
+        <figure class="satellite">
+          <span class="disque" aria-hidden="true"></span>
+          <span class="grille" aria-hidden="true"></span>
+          <span class="indice" aria-hidden="true">02</span>
+          <div class="volume"><img src="/Site-Pokemon/assets/halo-plan.svg" decoding="async" loading="lazy" fetchpriority="low" width="720" height="680" alt="Une carte Orbite glissée dans l’étui translucide à reflets bleus, sous son encoche arrondie."></div>
+          <span class="mesure" aria-hidden="true">+ &nbsp; HAL-01</span>
+        </figure>
+        <div class="achat">
+          <p class="etiquette"><svg viewBox="0 0 48 24" aria-hidden="true" fill="currentColor"><path d="M0 24 16 0h8L8 24Zm12 0L28 0h8L20 24Zm12 0L40 0h8L32 24Z"/></svg> Transporter</p>
+          <h2 id="nom-etui-halo">Étui Halo</h2>
+          <p class="resume-produit">Un étui individuel pour emporter sa carte favorite.</p>
+          <p class="inventaire">1 étui · Carte non incluse</p>
+          <div class="tarif">
+            <strong><span class="sr">Prix </span>12,00 €</strong>
+            <button type="button" class="bouton" data-panier-ajout data-reference="HAL-01" data-nom="Étui Halo" aria-label="Ajouter au panier — Étui Halo">Ajouter au panier <span aria-hidden="true">＋</span></button>
+          </div>
+          <p role="status" class="fiche-confirmation" data-panier-confirmation></p>
+          <details class="mode-emploi">
+            <summary>Voir de près</summary>
+            <div class="macro-cadre"><img src="/Site-Pokemon/assets/halo-detail.webp" loading="lazy" decoding="async" fetchpriority="low" width="1410" height="1056" alt="Rendu 3D. Vue rapprochée de l’Étui Halo : la carte dépasse de l’ouverture du haut, au-dessus d’une encoche arrondie."></div>
+            <p>Insérez la carte par le haut. L’encoche laisse le bord de la carte accessible pour la retirer.</p>
+          </details>
+        </div>
+      </div>
+
+    </section>
+    <section class="chapitre produit--feu" data-produit id="produit-classeur-orbite" tabindex="-1" aria-labelledby="nom-classeur-orbite">
+
+      <div class="plan">
+        <figure class="satellite">
+          <span class="disque" aria-hidden="true"></span>
+          <span class="grille" aria-hidden="true"></span>
+          <span class="indice" aria-hidden="true">03</span>
+          <div class="volume"><img src="/Site-Pokemon/assets/classeur-plan.svg" decoding="async" loading="lazy" fetchpriority="low" width="720" height="680" alt="Classeur à anneaux entrouvert sur une page de neuf pochettes garnies de cartes."></div>
+          <span class="mesure" aria-hidden="true">+ &nbsp; ORB-01</span>
+        </figure>
+        <div class="achat">
+          <p class="etiquette"><svg viewBox="0 0 48 24" aria-hidden="true" fill="currentColor"><path d="M0 24 16 0h8L8 24Zm12 0L28 0h8L20 24Zm12 0L40 0h8L32 24Z"/></svg> Ranger</p>
+          <h2 id="nom-classeur-orbite">Classeur Orbite</h2>
+          <p class="resume-produit">Les cartes d’une même collection, réunies dans un classeur.</p>
+          <p class="inventaire">1 classeur · Cartes non incluses</p>
+          <div class="tarif">
+            <strong><span class="sr">Prix </span>32,00 €</strong>
+            <button type="button" class="bouton" data-panier-ajout data-reference="ORB-01" data-nom="Classeur Orbite" aria-label="Ajouter au panier — Classeur Orbite">Ajouter au panier <span aria-hidden="true">＋</span></button>
+          </div>
+          <p role="status" class="fiche-confirmation" data-panier-confirmation></p>
+          <details class="mode-emploi">
+            <summary>Voir de près</summary>
+            <div class="macro-cadre"><img src="/Site-Pokemon/assets/classeur-detail.webp" loading="lazy" decoding="async" fetchpriority="low" width="1410" height="1056" alt="Rendu 3D. Vue rapprochée du Classeur Orbite : les pochettes du haut de la page, garnies de cartes, près des anneaux."></div>
+            <p>La page illustrée présente neuf pochettes. Glissez une carte dans chacune par le haut.</p>
+          </details>
+        </div>
+      </div>
+
+      <div class="fin-collection">
+        <p>Prix de démonstration. Compatibilité, stock et livraison à confirmer.</p>
+        <a href="#panier">Voir le panier <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 12h17M13 4l8 8-8 8"/></svg></a>
+      </div>
+
+    </section>
+    </section>
+      <section id="panier" tabindex="-1" class="panier" aria-labelledby="titre-panier" data-panier data-dominantes="{&quot;ARC-01&quot;: &quot;electrik&quot;, &quot;HAL-01&quot;: &quot;eau&quot;, &quot;ORB-01&quot;: &quot;feu&quot;}">
+    <h2 class="titre-page" id="titre-panier">Panier</h2>
+    <p class="sr" role="status" aria-live="polite" data-panier-annonce></p>
+    <noscript><p class="panier-message">Le panier a besoin de JavaScript pour fonctionner.</p></noscript>
+    <p class="panier-message panier-message--erreur" role="alert" data-panier-erreur hidden>Le catalogue n’a pas pu être chargé. Actualisez la page pour réessayer.</p>
+    <p class="panier-message panier-message--info" role="status" data-paiement-annule hidden></p>
+
+    <div class="panier-plein" data-panier-plein hidden>
+      <ul class="panier-lignes" data-panier-lignes aria-label="Articles du panier"></ul>
+
+      <section class="panier-resume" aria-labelledby="titre-resume">
+        <h2 id="titre-resume" class="panier-resume-titre">Récapitulatif</h2>
+        <p class="panier-sous-total"><span>Sous-total <span class="panier-articles" data-panier-articles></span></span> <strong data-panier-sous-total></strong></p>
+        <p class="panier-livraison"><span data-livraison-libelle>Frais de livraison à confirmer</span> <span data-livraison-montant></span></p>
+        <p class="panier-sous-total" data-total-ligne-panier hidden><span>Total</span> <strong class="prix panier-montant" data-panier-total></strong></p>
+        <button class="bouton panier-paiement" type="button" data-paiement aria-describedby="note-paiement"><span class="panier-paiement-roue" aria-hidden="true"></span><span data-paiement-libelle>Simuler le paiement</span></button>
+        <p class="panier-paiement-erreur" role="alert" data-paiement-erreur hidden></p>
+        <p class="panier-note" id="note-paiement">Simulation locale. Aucun encaissement.</p>
+        <div class="panier-liens">
+          <a class="lien" href="#livraison-retours">Livraison et retours</a>
+          <a class="lien" href="#collection"><span aria-hidden="true">←</span> Continuer mes achats</a>
+        </div>
+      </section>
+    </div>
+
+    <section class="panier-vide" data-panier-vide hidden aria-labelledby="titre-vide">
+      <span class="cabas" aria-hidden="true"><svg class="panier-vide-icone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4.6 9.2h14.8l-1.3 9.9a2 2 0 0 1-2 1.7H7.9a2 2 0 0 1-2-1.7z"/><path d="M8.4 9.2a3.6 3.6 0 0 1 7.2 0"/><path d="M9.4 13.2v3.2M14.6 13.2v3.2"/></svg></span>
+      <h2 id="titre-vide" class="panier-vide-titre" data-panier-vide-titre tabindex="-1">Votre panier est vide</h2>
+      <a class="bouton" href="#collection">Découvrir la collection</a>
+    </section>
+  </section>
+      <section id="confirmation" tabindex="-1" class="panier" data-retour hidden aria-labelledby="titre-commande">
+    <h2 class="titre-page" id="titre-commande">Commande</h2>
+    <div class="panier-plein">
+      <section class="panier-resume" aria-labelledby="titre-retour" aria-live="polite">
+        <h2 id="titre-retour" class="panier-resume-titre" data-retour-titre>Confirmation en cours</h2>
+        <p data-retour-texte>Simulation du paiement en cours.</p>
+        <noscript><p class="panier-note">Cette vérification a besoin de JavaScript. Aucun paiement n’est confirmé par cette page seule.</p></noscript>
+        <p class="panier-note" data-retour-note hidden></p>
+        <p><a class="lien" href="#panier" data-retour-lien><span aria-hidden="true">←</span> Revenir au panier</a></p>
+      </section>
+    </div>
+  </section>
+    <section class="aide" id="aide" tabindex="-1" aria-labelledby="titre-aide">
+      <h2 id="titre-aide">Foire aux<br>questions</h2>
+      <div>
+      <details class="volet produit--eau" id="livraison-retours">
+        <summary>
+          <svg width="32" height="32" viewBox="0 0 64 64" aria-hidden="true">
+            <circle cx="32" cy="32" r="32" fill="var(--dominante)"/>
+            <path d="M4 10 20 3l16 7v19l-16 8-16-8Zm0 0 16 8 16-8M20 18v19M12 6.5l16 7.5v7" transform="translate(12 12) rotate(-8 20 20)" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          Livraison et retours
+        </summary>
+        <div class="infos-corps">
+          <p class="infos-accroche">La boutique simule la livraison pour vous montrer le total de votre panier. Aucun colis ne sera expédié.</p>
+                <section class="infos-rubrique">
+        <h2><span aria-hidden="true">01</span>Combien coûte la livraison ?</h2>
+        <p>Le panier indique le montant de test sur une ligne distincte. Modifiez la quantité d’un article pour voir le total se mettre à jour avant le paiement.</p>
+      </section>
+      <section class="infos-rubrique">
+        <h2><span aria-hidden="true">02</span>Quelles destinations ?</h2>
+        <p>La démonstration prend la France métropolitaine comme exemple. Les destinations, tarifs et délais réels restent à confirmer.</p>
+      </section>
+      <section class="infos-rubrique">
+        <h2><span aria-hidden="true">03</span>Comment revenir en arrière ?</h2>
+        <p>Dans le simulateur de paiement, choisissez « Annuler et revenir au panier ». Vous retrouverez vos articles et pourrez modifier les quantités.</p>
+      </section>
+      <section class="infos-rubrique">
+        <h2><span aria-hidden="true">04</span>Retours</h2>
+        <p>Aucun retour n’est nécessaire après un essai. La procédure, l’adresse de retour, les délais et les frais éventuels restent à préciser avant l’ouverture.</p>
+      </section>
+          <a class="lien infos-suite" href="#panier">Voir mon panier <span aria-hidden="true">→</span></a>
+        </div>
+      </details>
+      <details class="volet produit--electrik" id="contact">
+        <summary>
+          <svg width="32" height="32" viewBox="0 0 64 64" aria-hidden="true">
+            <circle cx="32" cy="32" r="32" fill="var(--dominante)"/>
+            <path d="M7 6h26q5 0 5 5v18q0 5-5 5H7q-5 0-5-5V11q0-5 5-5ZM3 10l17 13 17-13M3 31l11-12m12 0 11 12" transform="translate(12 12) rotate(-8 20 20)" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          Contact
+        </summary>
+        <div class="infos-corps">
+          <p class="infos-accroche">Une question sur un accessoire ? Retrouvez sa référence et les détails de son utilisation sur sa fiche.</p>
+                <section class="infos-rubrique">
+        <h2><span aria-hidden="true">01</span>Choisir une fiche</h2>
+        <ul class="infos-references"><li><a href="#produit-socle-arc">Socle Arc <span>ARC-01</span> <span aria-hidden="true">→</span></a></li><li><a href="#produit-etui-halo">Étui Halo <span>HAL-01</span> <span aria-hidden="true">→</span></a></li><li><a href="#produit-classeur-orbite">Classeur Orbite <span>ORB-01</span> <span aria-hidden="true">→</span></a></li></ul>
+      </section>
+      <section class="infos-rubrique">
+        <h2><span aria-hidden="true">02</span>Ma carte est-elle compatible ?</h2>
+        <p>Notez sa largeur, sa hauteur et son épaisseur, protection comprise. Les dimensions utiles des accessoires restent à confirmer.</p>
+      </section>
+      <section class="infos-rubrique">
+        <h2><span aria-hidden="true">03</span>Joindre la boutique</h2>
+        <p>Le vendeur n’a pas encore communiqué ses coordonnées. La démonstration ne recueille aucun message.</p>
+      </section>
+          <a class="lien infos-suite" href="#livraison-retours">Consulter les informations de livraison <span aria-hidden="true">→</span></a>
+        </div>
+      </details>
+      <details class="volet produit--feu" id="cgv">
+        <summary>
+          <svg width="32" height="32" viewBox="0 0 64 64" aria-hidden="true">
+            <circle cx="32" cy="32" r="32" fill="var(--dominante)"/>
+            <path d="M7 3h26v34l-6-4-7 4-7-4-6 4ZM13 11h14m-14 7h14m-14 7h7" transform="translate(12 12) rotate(-8 20 20)" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          Conditions de vente
+        </summary>
+        <div class="infos-corps">
+          <p class="infos-accroche">Ces informations décrivent la démonstration. La boutique n’accepte pas encore de commandes réelles.</p>
+                <section class="infos-rubrique">
+        <h2><span aria-hidden="true">01</span>Articles proposés</h2>
+        <p>La collection Orbite présente trois accessoires pour exposer, transporter et ranger vos cartes. Les cartes des illustrations ne sont pas incluses.</p>
+      </section>
+      <section class="infos-rubrique">
+        <h2><span aria-hidden="true">02</span>Prix et disponibilité</h2>
+        <p>Les montants en euros et les stocks de test servent à essayer le panier. Les prix de vente, taxes, frais de livraison et disponibilités restent à confirmer.</p>
+      </section>
+      <section class="infos-rubrique">
+        <h2><span aria-hidden="true">03</span>Paiement de test</h2>
+        <p>Le récapitulatif indique le total avant le paiement. Une confirmation simulée ne déclenche ni encaissement ni expédition.</p>
+      </section>
+      <section class="infos-rubrique">
+        <h2><span aria-hidden="true">04</span>Avant l’ouverture</h2>
+        <p>Le vendeur doit encore préciser ses conditions de vente, notamment pour la livraison, la rétractation, les retours, les garanties et les réclamations.</p>
+      </section>
+          <a class="lien infos-suite" href="#livraison-retours">Comprendre la livraison de test <span aria-hidden="true">→</span></a>
+        </div>
+      </details>
+      <details class="volet produit--electrik" id="mentions-legales">
+        <summary>
+          <svg width="32" height="32" viewBox="0 0 64 64" aria-hidden="true">
+            <circle cx="32" cy="32" r="32" fill="var(--dominante)"/>
+            <path d="M6 3h19l9 9v25H6ZM25 3v10h9M13 13h5m-5 8h14m-14 8h14" transform="translate(12 12) rotate(-8 20 20)" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          Mentions légales
+        </summary>
+        <div class="infos-corps">
+          <p class="infos-accroche">[NOM] est le nom affiché sur cette boutique de démonstration dédiée aux accessoires pour cartes à collectionner.</p>
+                <section class="infos-rubrique">
+        <h2><span aria-hidden="true">01</span>Édition</h2>
+        <p>L’identité du vendeur, son adresse, ses coordonnées professionnelles et les informations sur le responsable de publication restent à compléter.</p>
+      </section>
+      <section class="infos-rubrique">
+        <h2><span aria-hidden="true">02</span>Hébergement</h2>
+        <p>Cette démonstration est hébergée sur GitHub Pages.</p>
+      </section>
+      <section class="infos-rubrique">
+        <h2><span aria-hidden="true">03</span>Illustrations</h2>
+        <p>Les dessins de la collection Orbite représentent les accessoires en situation. Cette démonstration indépendante n’est pas affiliée à Pokémon.</p>
+      </section>
+          <a class="lien infos-suite" href="#contact">Consulter le contact <span aria-hidden="true">→</span></a>
+        </div>
+      </details>
+      <details class="volet produit--eau" id="confidentialite">
+        <summary>
+          <svg width="32" height="32" viewBox="0 0 64 64" aria-hidden="true">
+            <circle cx="32" cy="32" r="32" fill="var(--dominante)"/>
+            <path d="M10 16v-4a10 10 0 1 1 20 0v4M9 16h22q4 0 4 4v13q0 4-4 4H9q-4 0-4-4V20q0-4 4-4ZM20 24v5" transform="translate(12 12) rotate(-8 20 20)" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+          Confidentialité
+        </summary>
+        <div class="infos-corps">
+          <p class="infos-accroche">Vous pouvez explorer la collection et essayer le panier sans créer de compte ni saisir de coordonnées bancaires.</p>
+                <section class="infos-rubrique">
+        <h2><span aria-hidden="true">01</span>Dans votre navigateur</h2>
+        <p>Le panier conserve les références et les quantités sur cet appareil. Un identifiant de tentative et le contenu du panier au départ du paiement permettent de retrouver une session de test.</p>
+      </section>
+      <section class="infos-rubrique">
+        <h2><span aria-hidden="true">02</span>Pendant la simulation</h2>
+        <p>La simulation se déroule dans ce navigateur. Aucune commande n’est envoyée et aucun moyen de paiement n’est demandé.</p>
+      </section>
+      <section class="infos-rubrique">
+        <h2><span aria-hidden="true">03</span>Vider le panier</h2>
+        <p>Utilisez « Supprimer » sur chaque article. Effacer les données du site dans le navigateur réinitialise également les tentatives enregistrées sur l’appareil.</p>
+      </section>
+      <section class="infos-rubrique">
+        <h2><span aria-hidden="true">04</span>Avant l’ouverture</h2>
+        <p>Les informations sur le responsable du traitement, les prestataires, les durées de conservation et les démarches pour exercer vos droits restent à préciser.</p>
+      </section>
+          <a class="lien infos-suite" href="#panier">Gérer mon panier <span aria-hidden="true">→</span></a>
+        </div>
+      </details></div>
+    </section>
+    <a class="remonter" href="#contenu">Retour en haut <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 12h17M13 4l8 8-8 8"/></svg></a>
+  </main>
+
+  <footer class="pied pied-boutique">
+    <div class="pied-signature">
+      <strong><img src="/Site-Pokemon/assets/signe.svg" width="38" height="28" alt="">[NOM]</strong>
+      <p>Boutique de démonstration</p>
+    </div>
+    <nav class="pied-liens" aria-label="Informations de la boutique">
+      <a href="#livraison-retours">Livraison et retours</a>
+      <a href="#contact">Contact</a>
+      <a href="#cgv">Conditions de vente</a>
+      <a href="#mentions-legales">Mentions légales</a>
+      <a href="#confidentialite">Confidentialité</a>
+    </nav>
+  </footer>
+</body>
+</html>

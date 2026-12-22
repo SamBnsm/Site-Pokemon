@@ -391,8 +391,8 @@
     if(Math.abs(e.deltaY)<1&&e.deltaMode===0&&trajet){e.preventDefault();return}
     if(avancer(Math.sign(e.deltaY),suite))e.preventDefault();
   },{passive:false});
-  // Un seul axe et une seule action par contact. Certains navigateurs
-  // envoient pointermove puis touchend sans le moindre touchmove.
+  // Un axe par contact. Pendant le duel, le même doigt peut repartir
+  // dans l'autre sens. Certains navigateurs omettent touchmove.
   addEventListener("touchstart",e=>{
     const p=e.touches[0];
     doigt=null;
@@ -404,13 +404,30 @@
   function balayer(e,p){
     if(!doigt||!p||zoom())return;
     if(e.type!=="pointermove"&&doigt.id!==p.identifier)return;
-    if(doigt.actif){if(e.cancelable)e.preventDefault();return}
+    if(doigt.actif){
+      if(e.cancelable)e.preventDefault();
+      if(doigt.sens&&trajet?.film&&libre()){
+        // Mesurer depuis l'extrémité du geste, même si le doigt ne repasse
+        // pas par son point de départ. Le bruit et les événements doublés
+        // ne doivent ni inverser le film ni empiler une carte de plus.
+        const recul=(p.clientY-doigt.extreme)*doigt.sens;
+        if(recul<0)doigt.extreme=p.clientY;
+        else if(recul>=14&&avancer(-doigt.sens,false,true)){
+          doigt.sens=-doigt.sens;
+          doigt.extreme=p.clientY;
+        }
+      }
+      return;
+    }
     const dx=doigt.x-p.clientX,dy=doigt.y-p.clientY,x=Math.abs(dx),y=Math.abs(dy);
     if(!doigt.mobile){
       if(!e.cancelable||x>y||y<5)return;
     }else if(x>y){
       if(x<9)return;
-      if(!doigt.cartes||x<y*1.15||trajet||!libre()){doigt=null;return}
+      // Une dérive latérale du pouce ne verrouille pas le geste tant
+      // qu'aucune carte ne peut être balayée à cet endroit.
+      if(trajet?.film||!doigt.cartes)return;
+      if(x<y*1.15||trajet||!libre()){doigt=null;return}
       const choix=studio.querySelector(".choix");
       if(choix.inert||!studio.matches(".visible:not(.statique)")||choix.closest(".arrivee")){doigt=null;return}
       doigt.actif=true;
@@ -420,10 +437,13 @@
     }else if(reduit.matches||y<2||y<x*1.12)return;
     doigt.actif=avancer(Math.sign(dy),false,doigt.mobile);
     if(!doigt.actif){doigt=null;return}
+    if(doigt.mobile&&trajet?.film){
+      doigt.sens=Math.sign(dy);doigt.extreme=p.clientY;
+    }
     if(e.cancelable)e.preventDefault();
   }
   addEventListener("pointermove",e=>{
-    if(e.pointerType==="touch"&&e.isPrimary&&doigt?.mobile&&!doigt.actif)balayer(e,e);
+    if(e.pointerType==="touch"&&e.isPrimary&&doigt?.mobile&&(!doigt.actif||doigt.sens))balayer(e,e);
   },{passive:false});
   addEventListener("touchmove",e=>{
     if(e.touches.length!==1){doigt=null;return}
