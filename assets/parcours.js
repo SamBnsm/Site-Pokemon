@@ -22,6 +22,22 @@
   let scenes=[],trajet=null,raf=0,mesure=0,relance=0,dernier=0,dir=1,doigt=null;
   let molette=0,derniereFin=0,dernierSens=0,barre=false,lecture=false;
   const filmDuel=galerie.querySelector("video");
+  // Ce script différé est le dernier de la page. Après une coupure réseau,
+  // ne relancer qu'une fois le module manquant, sans doubler les écouteurs.
+  function reprendre(nom,secours){
+    const origine=q('script[src$="/'+nom+'.js"]');
+    if(!origine){secours?.();return}
+    const suite=document.createElement("script");
+    suite.src=origine.src;
+    if(secours)suite.onerror=secours;
+    document.head.append(suite);
+  }
+  if(!galerie.dataset.rendu)reprendre("sequence");
+  if(!studio.querySelector(".rail-orbital"))reprendre("plateau",()=>{
+    // Un seul arrêt sur l'affiche si le studio reste indisponible.
+    studio.classList.add("approche","statique");
+    reevaluer();
+  });
   const libre=()=>!document.hidden&&!q("dialog[open],.nav.guide-ouvert,.nav.apercu-ouvert")&&menu?.getAttribute("aria-expanded")!=="true";
   const accessible=()=>!reduit.matches&&libre();
   const champ=el=>el?.closest?.("input,textarea,select,[contenteditable=true],dialog,.liaisons.ouverte-k,.guide-orbite,.apercu-panier");
@@ -132,7 +148,8 @@
     // seul coup. Le duel garde ses poses et le studio sa courbe de mouvement.
     const pas=dt*v.vitesse;
     // Un geste isolé garde le temps nécessaire aux 72 poses du duel.
-    v.temps+=v.tactile?Math.min(pas,v.film?33:36):pas;
+    const plafond=v.tactile?(v.film?33:36):v.film&&v.allure===1?49:Infinity;
+    v.temps+=Math.min(pas,plafond);
     if(v.temps>=v.duree){
       trajet=null;pose(v.fin,t);
       derniereFin=performance.now();dernierSens=v.sens;

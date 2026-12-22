@@ -16,24 +16,46 @@
   let etroit=matchMedia("(max-aspect-ratio:1.55)").matches, entree=0, duree=1;
 
   const telephone=matchMedia("(max-width:540px), (max-width:980px) and (max-height:500px)");
-  // Le premier groupe d’images se termine à 66 Ko. Le décoder dès sa réception,
-  // sans attendre les 2,33 Mo ni faire un second transfert pour le retour.
-  let relai=null,preparation=false,adresse=null;
+  const reseau=navigator.connection,hd=film.dataset.film,compact="/Site-Pokemon/assets/duel-fluide.mp4";
+  const modeste=navigator.deviceMemory<=2||navigator.hardwareConcurrency<=2;
+  // Le débit estimé peut être très inférieur à la liaison réelle. En 4G
+  // choisir d'abord la HD et vérifier le transfert effectif ci-dessous.
+  const lent=/2g|3g/.test(reseau?.effectiveType||"");
+  let url=modeste||lent?compact:hd;
+  let relai=null,preparation=false,adresse=null,fichier=null,dernierPlan=null,retour=false;
+  let liberer=0;
+  function retirerPlan(){
+    if(!dernierPlan)return;
+    dernierPlan.remove();dernierPlan=null;cadre.classList.remove("relai");
+  }
+  const tentatives=new Set();
+  // Ne créer un deuxième lecteur qu'en cas de panne du décodeur. Le
+  // navigateur peut alors réutiliser les octets déjà reçus, même hors ligne.
   function natif(){
     preparation=false;
+    if(relai||echec)return;
+    if(fichier&&!adresse){
+      try{adresse=URL.createObjectURL(new Blob([fichier],{type:"video/mp4"}))}catch{}
+      fichier=null;
+    }
     film.preload="auto";
-    if(!film.hasAttribute("src"))film.src=film.dataset.film;
+    const src=adresse||url;
+    if(film.getAttribute("src")!==src){
+      tentatives.add(src);
+      demande=reflet=-1;
+      film.src=src;
+    }
     chercher();
   }
   async function recevoir(reponse){
     const taille=Number(reponse.headers.get("Content-Length"));
-    if(!telephone.matches||!reponse.body?.getReader||!Number.isSafeInteger(taille)||
+    if(!reponse.body?.getReader||!Number.isSafeInteger(taille)||
         taille<4096||taille>8*1024*1024||reponse.headers.has("Content-Encoding")){
       const source=await reponse.arrayBuffer();
       essayer(source,source.byteLength);
       return source;
     }
-    const source=new Uint8Array(taille),lecture=reponse.body.getReader();
+    const source=new Uint8Array(taille),lecture=reponse.body.getReader(),debut=performance.now();
     let recu=0;
     try{
       while(true){
@@ -42,6 +64,13 @@
         source.set(value,recu);
         const avant=recu;
         recu+=value.byteLength;
+        // Certains navigateurs n'indiquent pas le débit. Mesurer seulement
+        // le transfert, hors temps de réponse et après plusieurs paquets.
+        const ms=performance.now()-debut;
+        if(url===hd&&ms>400&&recu<320000&&recu<ms*500&&recu<taille){
+          lecture.cancel().catch(()=>{});
+          throw Error("Débit insuffisant pour la HD");
+        }
         if(avant<4096&&recu>=4096)essayer(source.buffer,recu);
         else relai?.alimenter(recu);
       }
@@ -55,18 +84,22 @@
   async function charger(){
     if(charge||calme.matches||economiser||echec||document.hidden)return;
     charge=true;
-    if(!window.VideoDecoder||!window.EncodedVideoChunk||
-       (!telephone.matches&&(navigator.deviceMemory<4||navigator.hardwareConcurrency<4))){
+    if(!window.VideoDecoder||!window.EncodedVideoChunk){
       natif();return;
     }
     preparation=true;
-    try{
-      const reponse=await fetch(film.dataset.film);
-      if(!reponse.ok)throw Error("Vidéo indisponible");
-      const source=await recevoir(reponse);
-      adresse=URL.createObjectURL(new Blob([source],{type:"video/mp4"}));
-      film.preload="metadata";film.src=adresse;
-    }catch{relai?.abandon()}
+    for(const src of [url,url===hd?compact:hd]){
+      url=src;
+      const controle=new AbortController();
+      const limite=setTimeout(()=>controle.abort(),src===hd?6500:12000);
+      try{
+        const reponse=await fetch(src,{signal:controle.signal});
+        if(!reponse.ok)throw Error("Vidéo indisponible");
+        fichier=await recevoir(reponse);
+        break;
+      }catch{relai?.abandon()}
+      finally{clearTimeout(limite)}
+    }
     preparation=false;
     if(!relai)natif();
     else chercher();
@@ -82,14 +115,18 @@
     const entete=new TextDecoder("latin1").decode(source.slice(0,4096));
     const bloc=k=>{const i=entete.indexOf(k);if(i<4)throw Error(k);return i};
     const config=bloc("avcC"), tailles=bloc("stsz"), absolus=bloc("stco"), sync=bloc("stss");
-    if(entete.includes("ctts")||u(tailles+8)||u(tailles+12)!==72||u(absolus+8)!==3)return;
-    const mobile=telephone.matches;
-    const options={codec:"avc1.64001f",description:source.slice(config+4,config-4+u(config-4)),
-      hardwareAcceleration:mobile?"no-preference":"prefer-software",optimizeForLatency:true};
+    const avc=bloc("stsd")+16;
+    if(entete.slice(avc,avc+4)!=="avc1")return;
+    const largeur=donnees.getUint16(avc+28),hauteur=donnees.getUint16(avc+30);
+    if(entete.includes("ctts")||u(tailles+8)||u(tailles+12)!==72||![1,3].includes(u(absolus+8))||
+        !(largeur===1280&&hauteur===720||largeur===768&&hauteur===432))return;
+    const profil=(u(config+4)&0xffffff).toString(16).padStart(6,"0");
+    const options={codec:"avc1."+profil,description:source.slice(config+4,config-4+u(config-4)),
+      hardwareAcceleration:"no-preference",optimizeForLatency:true};
     const clefs=new Set(Array.from({length:u(sync+8)},(_,i)=>u(sync+12+4*i)-1));
     const groupes=[],memoire=new Map();
     let pos=u(absolus+12),groupe;
-    if(!clefs.has(0)||pos>recu||pos<absolus+24)return;
+    if(!clefs.has(0)||pos>recu||pos<absolus+12+4*u(absolus+8))return;
     for(let i=0;i<72;i++){
       if(clefs.has(i))groupe={debut:i,fin:i,octets:pos,images:[]};
       const n=u(tailles+16+4*i);
@@ -100,32 +137,38 @@
       groupes.push(groupe);
     }
     if(pos!==source.byteLength)return;
-    // Conserver les groupes H.264 entiers sur mobile. Couper un groupe en
-    // bord de cache oblige à redécoder les mêmes images à la pose suivante.
-    const voisinage=mobile?[0,1,-1,2,-2,3,4,-3]:[0,1,-1,2,-2,3,4,-3,5,6,-4,7,-5,8,9,-6];
-    const horsCache=(i,n)=>mobile?groupes[i].fin<n-4||groupes[i].debut>n+4:Math.abs(i-n)>9;
+    // Garder les groupes H.264 entiers dans les deux sens, y compris sur PC.
+    const voisinage=[0,1,-1,2,-2,3,4,-3];
+    const horsCache=(i,n)=>groupes[i].fin<n-4||groupes[i].debut>n+4;
     const toile=document.createElement("canvas");
-    toile.className="lecture-duel";toile.width=1280;toile.height=720;
+    toile.className="lecture-duel";toile.width=largeur;toile.height=hauteur;
+    toile.dataset.duree=String(72/cadence);
     const ctx=toile.getContext("2d",{alpha:false});
     if(!ctx)return;
-    let voulu=0,actuel=-1,lecture=false,ferme=false,sens=1;
+    let voulu=0,actuel=-1,lecture=false,ferme=false,sens=1,delai=0,sorties=0;
     const nettoyer=()=>{for(const frame of memoire.values())frame.close();memoire.clear()};
     const abandon=()=>{
       if(ferme)return;
-      ferme=true;relai=null;nettoyer();toile.remove();
+      ferme=true;relai=null;clearTimeout(delai);nettoyer();
       if(dec.state!=="closed")dec.close();
-      cadre.classList.remove("relai");demande=reflet=-1;
+      // Garder le dernier dessin jusqu'à ce que le lecteur de secours
+      // dispose réellement de sa première image.
+      if(projete&&toile.parentNode&&!ctx.isContextLost?.())dernierPlan=toile;
+      else {toile.remove();cadre.classList.remove("relai");fait(0)}
+      demande=reflet=-1;
       if(!preparation)natif();
     };
     // Les images restent celles du fichier source. Un groupe ne passe au
     // décodeur qu'une fois toutes ses données reçues, dans l'ordre H.264.
     let disponible=-1;
     const dec=new VideoDecoder({error:abandon,output:frame=>{
+      sorties++;
       const i=Math.round(frame.timestamp*cadence/1e6);
       if(ferme||!groupes[i]||horsCache(i,voulu)){frame.close();return}
       memoire.get(i)?.close();memoire.set(i,frame);
     }});
-    dec.configure(options);
+    try{dec.configure(options)}catch{abandon();return}
+    toile.addEventListener("contextlost",abandon,{once:true});
     function anticiper(){
       if(lecture||ferme||document.hidden||calme.matches||echec)return;
       // Aux extrémités, remplir d'abord le cache dans le sens du retour.
@@ -134,15 +177,19 @@
         const i=voulu+pas*direction;
         if(i<0||i>disponible||memoire.has(i))continue;
         const lot=groupes[i];
+        const avant=sorties;
         lecture=true;
         try{
+          delai=setTimeout(abandon,1200);
           for(const image of lot.images){
             image.chunk??=new EncodedVideoChunk({type:image.i===lot.debut?"key":"delta",
               timestamp:Math.round(1e6*image.i/cadence),data:new Uint8Array(source,image.pos,image.n)});
             dec.decode(image.chunk);
           }
           dec.flush().then(()=>{
+            clearTimeout(delai);
             lecture=false;
+            if(sorties===avant){abandon();return}
             if(!ferme)montrerPose(Math.min(71,Math.round(cible/fin*71)));
           }).catch(abandon);
         }catch{abandon()}
@@ -157,25 +204,35 @@
     }
     function montrerPose(n){
       if(ferme||calme.matches||echec||disponible<0||document.hidden)return;
+      // Si le débit impose le fichier léger en plein combat, conserver
+      // l'image affichée jusqu'à ce que le nouveau flux la rejoigne.
+      if(dernierPlan&&cible>0){
+        const precedent=Math.floor(Number(dernierPlan.dataset.temps)*cadence);
+        if(retour)n=Math.min(n,precedent);
+        if(disponible<Math.min(n,precedent))return;
+      }
+      // En remontant, de nouveaux paquets ne doivent jamais faire
+      // repartir le film vers l'avant pendant le téléchargement.
       n=Math.min(n,disponible);
+      if(retour&&actuel>=0)n=Math.min(n,actuel);
       if(voulu!==n){
         sens=Math.sign(n-voulu);
         voulu=n;
         for(const [i,f] of memoire)if(horsCache(i,n)){f.close();memoire.delete(i)}
       }
       if(actuel!==n&&memoire.has(n)){
-        ctx.drawImage(memoire.get(n),0,0);
+        try{ctx.drawImage(memoire.get(n),0,0)}catch{abandon();return}
         actuel=n;demande=n;
-        if(!toile.parentNode){plan.append(toile);cadre.classList.add("relai")}
+        if(!toile.parentNode){retirerPlan();plan.append(toile);cadre.classList.add("relai")}
         toile.dataset.temps=((n+.5)/cadence).toFixed(6);
       }
-      if(actuel===n&&cible>0)fait(cible,mobile?memoire.get(n):null);
+      if(actuel===n&&cible>0)fait(cible,memoire.get(n));
       anticiper();
     }
     addEventListener("pagehide",e=>{
-      if(!e.persisted){ferme=true;nettoyer();if(dec.state!=="closed")dec.close()}
+      if(!e.persisted){ferme=true;clearTimeout(delai);nettoyer();if(dec.state!=="closed")dec.close()}
     });
-    relai={montrerPose,alimenter,abandon,toile};
+    relai={montrerPose,alimenter,abandon,toile,nettoyer};
     alimenter(recu);
   }
 
@@ -188,8 +245,16 @@
     // Utiliser directement la pose H.264 pour les deux bandes du portrait.
     // Relire la grande toile fraîchement dessinée peut bloquer le GPU.
     const source=projete?(image||relai?.toile||film):tirage;
-    c.drawImage(source,0,0,1280,162,0,0,100,80);
-    c.drawImage(source,0,558,1280,162,0,80,100,80);
+    const w=source.displayWidth||source.videoWidth||source.naturalWidth||source.width;
+    const h=source.displayHeight||source.videoHeight||source.naturalHeight||source.height;
+    if(!w||!h)return;
+    try{
+      c.drawImage(source,0,0,w,h*.225,0,0,100,80);
+      c.drawImage(source,0,h*.775,w,h*.225,0,80,100,80);
+    }catch{
+      if(image)prolonger();
+      return;
+    }
     reflet=pose;
   }
   // Certains décodeurs signalent la fin de recherche avant la composition.
@@ -241,6 +306,7 @@
   }
   function fait(t,image){
     const oui=t>0&&charge&&!calme.matches&&!echec&&(!!relai||film.readyState>=2);
+    if(!oui||!relai)retirerPlan();
     if(oui!==projete){
       projete=oui;
       cadre.classList.toggle("projete",oui);
@@ -249,7 +315,15 @@
     if(groupe.dataset.rendu!==rendu)groupe.dataset.rendu=rendu;
     prolonger(image);
   }
-  function repli(){echec=true;cinematographie(0);fait(0)}
+  function repli(){
+    if(echec||relai)return;
+    const disponible=[url,compact,hd].find(src=>!tentatives.has(src));
+    if(disponible){
+      if(adresse)URL.revokeObjectURL(adresse);
+      adresse=null;url=disponible;natif();return;
+    }
+    echec=true;cinematographie(0);fait(0);
+  }
   function chercher(e){
     if(!charge||echec||calme.matches||document.hidden)return;
     if(relai){
@@ -299,14 +373,21 @@
     }else if(cadre.style.getPropertyValue("--ombre-duel")!==densite)cadre.style.setProperty("--ombre-duel",densite);
     if(cadre.style.opacity!==a)cadre.style.opacity=a;
     const vue=sortie===1?"hidden":"";
-    if(cadre.style.visibility!==vue)cadre.style.visibility=vue;
+    if(cadre.style.visibility!==vue){
+      cadre.style.visibility=vue;
+      clearTimeout(liberer);
+      if(vue)liberer=setTimeout(()=>relai?.nettoyer(),2400);
+    }
     const t=calme.matches?0:borne((y-depart)/course);
+    // Au retour d'un lien direct vers la collection, le film redevient
+    // visible avant que la position normalisée ne quitte la dernière pose.
+    if(!charge&&t>0&&sortie<1)charger();
     if(t===dernier)return;
+    if(t!==cible)retour=t<cible;
     cible=dernier=t;
     cinematographie(calme.matches||economiser||echec?0:t);
     if(calme.matches||echec||economiser){fait(0);return}
     if(!t)fait(0);
-    if(!charge&&t>0&&sortie<1)charger();
     chercher();
   }
   function demander(){if(!raf)raf=requestAnimationFrame(montrer)}
@@ -327,20 +408,31 @@
   addEventListener("scroll",demander,{passive:true});
   addEventListener("resize",dimensions);
   addEventListener("pageshow",e=>{if(e.persisted||location.hash)dimensions()});
-  // Sur téléphone, amorcer le film après le premier affichage, jamais pendant
-  // le chargement critique. Un geste plus précoce prend immédiatement la main.
+  // Amorcer sur les deux formats après le premier affichage, y compris si
+  // le premier geste est une molette. Ne pas concurrencer le visuel initial.
   function amorcer(){
-    if(!telephone.matches||document.hidden||scrollY>0||location.hash&&location.hash!=="#contenu")return;
+    if(document.hidden||scrollY>0||location.hash&&location.hash!=="#contenu")return;
     if(/(^|-)2g$/.test(navigator.connection?.effectiveType||""))return;
     charger();
   }
-  addEventListener("load",()=>requestAnimationFrame(()=>requestAnimationFrame(amorcer)),{once:true});
+  const amorcerApresAffichage=()=>requestAnimationFrame(()=>requestAnimationFrame(amorcer));
+  if(document.readyState==="complete")amorcerApresAffichage();
+  else addEventListener("load",amorcerApresAffichage,{once:true});
   addEventListener("touchstart",()=>{
     if(telephone.matches&&scrollY<2)charger();
+    if(!relai&&!preparation&&!echec&&film.hasAttribute("src")&&!film.readyState&&
+       film.networkState===film.NETWORK_IDLE)film.load();
   },{passive:true});
   addEventListener("orbite:depart-duel",charger);
   if(tirage.complete)prolonger();
-  document.addEventListener("visibilitychange",dimensions);
-  calme.addEventListener("change",dimensions);
-  if(location.hash)demander();
+  document.addEventListener("visibilitychange",()=>{
+    if(document.hidden)relai?.nettoyer();
+    else {dimensions();amorcer()}
+  });
+  calme.addEventListener("change",()=>{
+    if(calme.matches)relai?.nettoyer();
+    dimensions();
+  });
+  groupe.dataset.rendu="affiche";
+  if(location.hash||scrollY>0)demander();
 })();

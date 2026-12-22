@@ -7,6 +7,7 @@
   if(!nav||!liens||!menu)return;
   const guide=q(".guide-orbite"),explorer=q(".ouvrir-guide"),loupe=q(".ouvrir-recherche"),recherche=q(".recherche");
   const mobile=matchMedia("(max-width:980px)"),calme=matchMedia("(prefers-reduced-motion:reduce)");
+  const pseudoFocus=CSS.supports("selector(:focus-visible)")?":focus-visible":":focus";
   const css=getComputedStyle(racine),actif=nom=>parseFloat(css.getPropertyValue("--"+nom))!==0;
   const focus=el=>el?.focus({preventScroll:true});
   const signal=detail=>document.dispatchEvent(new CustomEvent("orbite:panneau",{detail}));
@@ -32,7 +33,7 @@
     if(calme.matches||y<85||y<precedent||rideau||panneau||nav.classList.contains("apercu-ouvert")){
       montrer();return;
     }
-    if(!nav.classList.contains("effacee")&&(nav.matches(":has(:focus-visible)")||q("dialog[open]"))){
+    if(!nav.classList.contains("effacee")&&(q(pseudoFocus,nav)||q("dialog[open]"))){
       montrer();return;
     }
     if(y-origine<24)return;
@@ -55,14 +56,15 @@
     function tracer(){
       enAttente=0;
       if(mobile.matches)return;
-      const a=q("a:focus-visible",liens)||q("a:hover",liens)||q("a[aria-current]",liens);
+      const a=q("a"+pseudoFocus,liens)||q("a:hover",liens)||q("a[aria-current]",liens);
       const position=a?"translateX("+(a.offsetLeft+8)+"px) scaleX("+Math.max(1,a.offsetWidth-16)+")":"";
       if(rail.hidden===!!a)rail.hidden=!a;
       if(position&&rail.style.transform!==position)rail.style.transform=position;
     }
     for(const evt of ["pointerover","pointerleave","focusin","focusout"])liens.addEventListener(evt,planifier);
     new MutationObserver(planifier).observe(liens,{subtree:true,attributeFilter:["aria-current"]});
-    new ResizeObserver(planifier).observe(liens);
+    if(window.ResizeObserver)new ResizeObserver(planifier).observe(liens);
+    else addEventListener("resize",planifier);
     document.fonts.ready.then(planifier);
   }
 

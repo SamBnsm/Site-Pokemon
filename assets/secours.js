@@ -6,15 +6,22 @@
 
   self.secoursOrbite = (canvas, articles, atlas) => {
     const c = canvas.getContext("2d");
+    if (!c) throw Error("Rendu 2D indisponible");
     const faces = self.impressionOrbite(atlas);
-    const vignettes = faces.map(face => {
-      const toile = typeof OffscreenCanvas === "function"
+    const vignettes = [];
+    function vignette(id) {
+      if (vignettes[id]) return vignettes[id];
+      // Une face de grande taille ou hors champ n'a pas besoin de copie.
+      // Garder le dessin d'origine si la petite surface n'est pas disponible.
+      const toile = typeof document === "undefined"
         ? new OffscreenCanvas(504, 704) : document.createElement("canvas");
-      toile.width = 504;
-      toile.height = 704;
-      toile.getContext("2d").drawImage(face, 0, 0, 504, 704);
-      return toile;
-    });
+      if (toile.width !== 504) toile.width = 504;
+      if (toile.height !== 704) toile.height = 704;
+      const contexte = toile.getContext("2d");
+      if (!contexte) return faces[id];
+      contexte.drawImage(faces[id], 0, 0, 504, 704);
+      return vignettes[id] = toile;
+    }
     function degrade(x, y, stops) {
       const g = c.createLinearGradient(-x, -y, x, y);
       for (const [position, couleur] of stops) g.addColorStop(position, couleur);
@@ -119,7 +126,7 @@
           }
         }
         const id = face > 0 ? p.modele : 3;
-        impression(px > 665 ? faces[id] : vignettes[id], n, px);
+        impression(px > 665 ? faces[id] : vignette(id), n, px);
         if (lumiere < 1) {
           c.globalAlpha = 1 - lumiere;
           c.fillRect(-.72, -.72, 1.44, 1.44);
@@ -136,6 +143,7 @@
     return {
       remplacer(i, image) {
         for(const format of [faces[i], vignettes[i]]){
+          if(!format)continue;
           const ctx=format.getContext("2d");
           ctx.clearRect(0,0,format.width,format.height);
           ctx.drawImage(image,0,0,format.width,format.height);

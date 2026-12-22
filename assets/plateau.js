@@ -58,7 +58,9 @@
   const op=(el,a)=>{const v=String(Math.round(clamp(a)*1000)/1000);if(el.style.opacity!==v)el.style.opacity=v};
   // Import explicite seulement. La photo ne quitte pas cet onglet.
   const source=q("#scan-local"), importer=q(".importer"), message=q(".retour-import");
-  const rectos=new Set();
+  // Conserver uniquement les fichiers choisis, sans copie des pixels, afin
+  // de pouvoir réimprimer les faces si le pilote graphique se déconnecte.
+  const rectos=new Map();
   let dernierMessage;
   function informer(texte){
     message.textContent=texte;
@@ -68,6 +70,14 @@
   function libelle(i){
     importer.textContent=rectos.has(i)?"Retirer ma carte":"＋ Ma carte en 3D";
   }
+  async function imprimerFace(i,fichier){
+    if(!fichier&&!self.protectionOrbite)await import("/Site-Pokemon/assets/marquage.js");
+    const dessin=fichier?await createImageBitmap(fichier):self.protectionOrbite(await chargerPlanche(),i);
+    try{
+      if(fichier&&dessin.width>dessin.height)return null;
+      return await createImageBitmap(dessin,{resizeHeight:1408,resizeWidth:1008,resizeQuality:"high"});
+    }finally{dessin.close?.()}
+  }
   async function remplacer(i,fichier){
     const cible=moteur;
     if(!cible)return;
@@ -76,17 +86,13 @@
       if(fichier&&(!["image/jpeg","image/png","image/webp"].includes(fichier.type)||fichier.size>16000000)){
         informer("Choisissez une image JPG, PNG ou WebP de 16 Mo maximum.");return;
       }
-      if(!fichier&&!self.protectionOrbite)await import("/Site-Pokemon/assets/marquage.js");
-      const dessin=fichier?await createImageBitmap(fichier):self.protectionOrbite(await chargerPlanche(),i);
-      if(fichier&&dessin.width>dessin.height){
-        dessin.close();informer("Choisissez une photo verticale de votre carte.");return;
-      }
-      const face=await createImageBitmap(dessin,{resizeHeight:1408,resizeWidth:1008,resizeQuality:"high"});
-      dessin.close?.();
-      if(cible!==moteur){face.close();return}
-      if(ouvrier)ouvrier.postMessage({face,i},[face]);
-      else{moteur.remplacer(i,face);face.close()}
-      if(fichier)rectos.add(i);else rectos.delete(i);
+      const face=await imprimerFace(i,fichier);
+      if(!face){informer("Choisissez une photo verticale de votre carte.");return}
+      try{
+        if(cible!==moteur){informer("Le studio redémarre, réessayez l’import.");return}
+        cible.remplacer(i,face);
+      }finally{face.close()}
+      if(fichier)rectos.set(i,fichier);else rectos.delete(i);
       libelle(precedent);position=-2;prevoir();
       informer(fichier?"Carte ajoutée sur cet appareil uniquement.":"Carte retirée.");
     }catch{informer("Image illisible. Essayez un fichier JPG, PNG ou WebP.")}
@@ -117,7 +123,7 @@
     const longueur=Math.max(1,section.offsetHeight-hauteurScene);
     const plafond=telephone.matches&&scene.dataset.rendu?.startsWith("2d")?2:2.5;
     const d=Math.min(devicePixelRatio||1,plafond,Math.sqrt(3300000/(largeurScene*hauteurScene)));
-    if(e?.type==="resize"&&telephone.matches&&w===largeurScene&&h===hauteurScene&&
+    if(e?.type==="resize"&&w===largeurScene&&h===hauteurScene&&
        Math.abs(depart-haut)<.5&&course===longueur&&largeur===Math.round(w*d)&&hauteur===Math.round(h*d))return;
     w=largeurScene;h=hauteurScene;depart=haut;course=longueur;
     largeur=Math.round(w*d);hauteur=Math.round(h*d);
@@ -162,7 +168,26 @@
     vue=visible;guide.inert=choix.inert=!visible;
     choix.style.visibility=visible?"visible":"hidden";
   }
+  // En cas de chargement lent, ne montrer l'affiche existante qu'une
+  // fois la caméra arrivée au studio, jamais au milieu du duel.
+  const affiche=q(".affiche",scene);
+  let retard=false,delaiAffiche=0;
+  function attendreDessin(){
+    clearTimeout(delaiAffiche);
+    delaiAffiche=setTimeout(()=>{retard=true;dimensions()},650);
+  }
+  function confirmerDessin(){
+    if(delaiAffiche){
+      clearTimeout(delaiAffiche);delaiAffiche=0;
+      retard=false;affiche.style.display="";
+    }
+    if(!section.classList.contains("visible"))section.classList.add("visible");
+  }
   function prevoir(){
+    if(retard&&!document.hidden){
+      const y=scrollY;
+      affiche.style.display=y>=depart-1&&y<depart+course+h?"block":"";
+    }
     if(!moteur)return;
     const y=scrollY, apres=y>depart+course+h*.5;
     if(boutique!==apres){
@@ -436,9 +461,11 @@
     }
     liste.sort((a,b)=>b.b-a.b);
     // Effacer une seule fois après la sortie des cartes à la remontée.
-    if(liste.length||!toileVide)moteur.dessiner(liste,w,h);
+    try{
+      if(liste.length||!toileVide)moteur.dessiner(liste,w,h);
+    }catch{secourir();return}
     toileVide=!liste.length;
-    if(!ouvrier)section.classList.add("visible");
+    if(!ouvrier)confirmerDessin();
     const premier=courbe(.828,1,u)*(1-courbe(.005,.108,p));
     afficherChoix(premier>.001);
     const verrou=premier<=.001||u<.975;
@@ -484,17 +511,24 @@
   }
   function demarrer(){
     importer.hidden=typeof createImageBitmap!=="function";
-    rectos.clear();precedent=-1;
+    precedent=-1;
     section.classList.add("prete");
     if(telephone.matches)requestAnimationFrame(()=>dimensions());
     else dimensions();
   }
   function afficheSeule(){
+    clearTimeout(delaiAffiche);delaiAffiche=0;
+    retard=false;affiche.style.display="";
     cinema=false;dernierePose=-1;
+    scene.classList.remove("arrivee");
     scene.style.transform="";
     scene.style.opacity="";
     direct.inert=false;
     direct.style.opacity="";
+    afficherChoix(true);
+    choix.inert=false;
+    op(choix,1);
+    for(const el of [feu,poudre,mot,index,orbite,azur,aurore,...anneaux,...lignes])op(el,0);
     section.classList.remove("prete","visible");
     section.classList.add("statique");
     moteur=null;
@@ -502,37 +536,64 @@
     raf=0;
     toile.hidden=true;importer.hidden=true;
   }
+  function secourir(){
+    if(!ouvrier&&!moteur)return;
+    const dernierRecours=scene.dataset.rendu==="2d";
+    ouvrier?.terminate();ouvrier=null;moteur=null;
+    if(raf)cancelAnimationFrame(raf);
+    raf=0;
+    importer.hidden=true;
+    if(dernierRecours)afficheSeule();
+    else {attendreDessin();lancer(true).catch(afficheSeule)}
+  }
+  function lancerOuvrier(){
+    const agent=ouvrier=new Worker("/Site-Pokemon/assets/metal.js");
+    let derniere=null,occupe=false,envoi=0,controle=0;
+    function relayer(){
+      clearTimeout(controle);
+      if(agent===ouvrier)secourir();
+    }
+    // Un pilote suspendu peut ne renvoyer ni image ni erreur. Une seule
+    // minuterie surveille la série, sans surveiller l'onglet masqué.
+    function verifier(){
+      controle=0;
+      if(agent!==ouvrier||moteur&&!occupe)return;
+      if(!document.hidden&&performance.now()-envoi>=(moteur?2200:12000))relayer();
+      else controle=setTimeout(verifier,1200);
+    }
+    function transmettre(){
+      if(occupe||!derniere||agent!==ouvrier)return;
+      if(!dansLeChamp||document.hidden){derniere=null;return}
+      occupe=true;envoi=performance.now();
+      if(!controle)controle=setTimeout(verifier,2300);
+      try{agent.postMessage(derniere)}catch{relayer()}
+      derniere=null;
+    }
+    agent.onerror=e=>{e.preventDefault();relayer()};
+    agent.onmessageerror=relayer;
+    agent.onmessage=({data})=>{
+      if(agent!==ouvrier)return;
+      if(data==="secours"){relayer();return}
+      if(data==="pret"||data==="pret-2d"){
+        clearTimeout(controle);controle=0;
+        moteur={
+          dessiner(liste,w,h){derniere={liste,w,h,largeur,hauteur};transmettre()},
+          remplacer(i,face){agent.postMessage({face,i},[face])}
+        };
+        scene.dataset.rendu=data==="pret"?"3d-parallele":"2d-parallele";demarrer();
+      }else if(data==="image"){
+        confirmerDessin();
+        occupe=false;transmettre();
+      }
+    };
+    const surface=toile.transferControlToOffscreen();
+    agent.postMessage({toile:surface,articles},[surface]);
+    envoi=performance.now();controle=setTimeout(verifier,12000);
+  }
   async function lancer(secours=false){
     if(!secours&&window.Worker&&toile.transferControlToOffscreen&&window.createImageBitmap){
-      try{
-        const atlas=telephone.matches?null:await createImageBitmap(await chargerPlanche());
-        ouvrier=new Worker("/Site-Pokemon/assets/metal.js");
-        let derniere=null,occupe=false;
-        const transmettre=()=>{
-          if(occupe||!derniere)return;
-          // La position a déjà été relevée avant les écritures de styles.
-          if(!dansLeChamp||document.hidden){derniere=null;return}
-          occupe=true;ouvrier.postMessage(derniere);derniere=null;
-        };
-        const relayer=()=>{
-          if(!ouvrier)return;
-          ouvrier.terminate();ouvrier=null;lancer(true).catch(afficheSeule);
-        };
-        ouvrier.onerror=relayer;
-        ouvrier.onmessage=({data})=>{
-          if(data==="secours"){relayer();return}
-          if(data==="pret"||data==="pret-2d"){
-            moteur={dessiner(liste,w,h){derniere={liste,w,h,largeur,hauteur};transmettre()}};
-            scene.dataset.rendu=data==="pret"?"3d-parallele":"2d-parallele";demarrer();
-          }else{
-            if(!section.classList.contains("visible"))section.classList.add("visible");
-            occupe=false;transmettre();
-          }
-        };
-        const surface=toile.transferControlToOffscreen();
-        ouvrier.postMessage({toile:surface,articles,atlas},atlas?[surface,atlas]:[surface]);
-        return;
-      }catch{ouvrier?.terminate();ouvrier=null}
+      try{lancerOuvrier();return}
+      catch{ouvrier?.terminate();ouvrier=null}
     }
     // Le worker importe lui-même les textures. Ne charger ces modules
     // dans la page que si le navigateur a besoin du rendu de secours.
@@ -542,12 +603,23 @@
       const gl=!secours&&toile.getContext("webgl",{antialias:true,alpha:true,depth:false,failIfMajorPerformanceCaveat:true});
       if(!gl)throw Error("Rendu 2D");
       moteur=window.metalOrbite(gl,articles,planche);
-      toile.addEventListener("webglcontextlost",()=>lancer(true).catch(afficheSeule),{once:true});
+      toile.addEventListener("webglcontextlost",secourir,{once:true});
       scene.dataset.rendu="3d";
     }catch{
-      const copie=toile.cloneNode();toile.replaceWith(copie);toile=copie;
       await import("/Site-Pokemon/assets/secours.js");
-      moteur=window.secoursOrbite(toile,articles,planche);
+      // Garder le dernier dessin à l'écran jusqu'à la fin de la préparation.
+      // La surface transférée ne peut pas être redimensionnée par la page.
+      const copie=toile.cloneNode();
+      const repli=window.secoursOrbite(copie,articles,planche);
+      for(const [i,fichier] of rectos){
+        let face;
+        try{face=await imprimerFace(i,fichier);repli.remplacer(i,face)}
+        catch{rectos.delete(i);informer("Réimportez votre carte pour l’afficher.")}
+        finally{face?.close()}
+      }
+      toile.replaceWith(copie);toile=copie;
+      moteur=repli;
+      toile.addEventListener("contextlost",secourir,{once:true});
       scene.dataset.rendu="2d";
     }
     demarrer();
@@ -599,9 +671,10 @@
     if(debut)requestAnimationFrame(()=>requestAnimationFrame(approcher));
     else approcher();
     anneaux=creerAnneaux();
+    attendreDessin();
     lancer().catch(afficheSeule);
   }
-  if(!auDepart())preparer();
+  if(!auDepart()||scrollY>0)preparer();
   else {
     for(const nom of gestes)addEventListener(nom,preparer,{passive:true});
     addEventListener("pageshow",e=>{if(e.persisted&&scrollY>0)preparer()});

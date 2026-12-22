@@ -96,7 +96,7 @@
       const a=gl.getAttribLocation(program,nom);
       gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,k,gl.FLOAT,false,20,offset);
     }
-    const textures=self.impressionOrbite(atlas).map(dessin=>{
+    const textures=self.impressionOrbite(atlas,dessin=>{
       const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,dessin);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
@@ -105,6 +105,9 @@
       dessin.width=dessin.height=1;
       return t;
     });
+    // Une allocation refusée par le pilote ne déclenche pas d'exception JS.
+    // Tester à l'initialisation uniquement, jamais dans la boucle d'animation.
+    if(gl.getError()!==gl.NO_ERROR)throw Error("Textures indisponibles");
     gl.enable(gl.CULL_FACE);
     let largeur=0,hauteur=0;
     function remplacer(i,dessin){
@@ -148,28 +151,34 @@ if(typeof document==="undefined"){
     const svg=await reponse.text();
     const image=svg.match(/"data:image\/webp;base64,([A-Za-z0-9+/]+={0,2})"/);
     if(!image)throw Error("Utiliser le rendu SVG");
-    const contenu=atob(image[1]),octets=new Uint8Array(contenu.length);
-    for(let i=0;i<contenu.length;i++)octets[i]=contenu.charCodeAt(i);
+    let octets;
+    if(Uint8Array.fromBase64)octets=Uint8Array.fromBase64(image[1]);
+    else {
+      const contenu=atob(image[1]);
+      octets=new Uint8Array(contenu.length);
+      for(let i=0;i<contenu.length;i++)octets[i]=contenu.charCodeAt(i);
+    }
     return createImageBitmap(new Blob([octets],{type:"image/webp"}));
   }
-  self.onmessage=async({data})=>{
+  const signaler=()=>self.postMessage("secours");
+  async function traiter(data){
     if(data.toile){
       scene=data.toile;
-      let atlas=data.atlas,gl;
+      let atlas,gl;
       try{
-        if(!atlas)atlas=await ouvrirAtlas();
+        atlas=data.atlas||await ouvrirAtlas();
         gl=scene.getContext("webgl",{antialias:true,alpha:true,depth:false,failIfMajorPerformanceCaveat:true});
         if(gl){
-          scene.addEventListener("webglcontextlost",()=>self.postMessage("secours"),{once:true});
+          scene.addEventListener("webglcontextlost",signaler,{once:true});
           moteur=self.metalOrbite(gl,data.articles,atlas);
         }else{
           // Sans accélération matérielle, préparer les quatre impressions
           // et leurs miniatures ici aussi, sans bloquer le défilement.
           importScripts("/Site-Pokemon/assets/secours.js");
+          scene.addEventListener("contextlost",signaler,{once:true});
           moteur=self.secoursOrbite(scene,data.articles,atlas);
         }
       }
-      catch{self.postMessage("secours");return}
       finally{atlas?.close()}
       self.postMessage(gl?"pret":"pret-2d");
     }else if(data.face){
@@ -182,5 +191,9 @@ if(typeof document==="undefined"){
       moteur.dessiner(liste,w,h);
       self.postMessage("image");
     }
-  };
+  }
+  // Le rejet d'une promesse dans onmessage ne libère pas la page qui
+  // attend l'image. Signaler aussi les erreurs de dessin et d'import.
+  self.onmessage=({data})=>traiter(data).catch(signaler);
+  self.onmessageerror=signaler;
 }

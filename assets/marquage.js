@@ -4,10 +4,18 @@
   const W=1008,H=1408, accents=["#ffc990","#befaff","#d1ffaa"];
   function surface(){
     const a=typeof document==="undefined"?new OffscreenCanvas(W,H):document.createElement("canvas");
-    a.width=W;a.height=H;
+    if(a.width!==W)a.width=W;
+    if(a.height!==H)a.height=H;
     // Surfaces de préparation lues immédiatement par texImage2D.
     // Les peindre en mémoire évite de relire les pixels depuis la carte graphique.
     const c=a.getContext("2d",{willReadFrequently:true});
+    // Les anciens moteurs de canevas possèdent arcTo avant roundRect.
+    // La série utilise quatre coins de même rayon sur chaque face.
+    if(!c.roundRect)c.roundRect=(x,y,w,h,r)=>{
+      c.moveTo(x+r,y);
+      c.arcTo(x+w,y,x+w,y+h,r);c.arcTo(x+w,y+h,x,y+h,r);
+      c.arcTo(x,y+h,x,y,r);c.arcTo(x,y,x+w,y,r);c.closePath();
+    };
     c.beginPath();c.roundRect(0,0,W,H,52);c.clip();return c;
   }
   function imprimer(img,i){
@@ -43,8 +51,12 @@
     return c.canvas;
   }
   self.protectionOrbite=imprimer;
-  self.impressionOrbite=atlas=>{
+  // WebGL peut importer et libérer chaque surface avant d'allouer la suivante.
+  // Le moteur 2D, lui, conserve les originaux pour les gros plans.
+  self.impressionOrbite=(atlas,preparer=toile=>toile)=>{
+    const faces=[0,1,2].map(n=>preparer(imprimer(atlas,n)));
     const revers=surface();self.dosOrbite(revers);
-    return [0,1,2].map(n=>imprimer(atlas,n)).concat(revers.canvas);
+    faces.push(preparer(revers.canvas));
+    return faces;
   };
 })();
