@@ -177,8 +177,12 @@
         // Profiter des images déjà reçues pour obtenir la suite légère
         // si la HD n'avance plus au rythme du geste.
         const tropLent=rafale&&!retour&&ms>200&&recu<taille*.75&&recu<ms*1350;
+        // À vitesse simple, si la réserve est déjà en main, réclamer sa
+        // suite avant que la HD trop lente ne la remplace à mi-parcours.
+        const enDessous=telephone.matches&&debutCompact&&!retour&&ms>440&&
+          recu<taille*.5&&recu<ms*810;
         const enRetard=cible>0&&!retour&&relai?.epuise()&&recu<ms*(telephone.matches?820:520);
-        if(transfert.hdInitiale&&recu<taille&&(tropLent||
+        if(transfert.hdInitiale&&recu<taille&&(tropLent||enDessous||
            ms>400&&(recu<320000&&recu<ms*500||recu<taille*.5&&enRetard))){
           lecture.cancel().catch(()=>{});
           throw Error("Débit insuffisant pour la HD");
