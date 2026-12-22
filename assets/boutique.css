@@ -1775,7 +1775,8 @@ html:has(.loupe[open]){overflow:hidden}
   font-family:var(--texte);font-weight:1000;line-height:.96;letter-spacing:-.075em;
   transform:skewX(-6deg);transform-origin:bottom left;
 }
-#panier .panier-resume {background:#fff3d906;border-radius:12px}
+/* Protéger les montants clairs au passage du soleil sous le récapitulatif. */
+#panier .panier-resume {background:#090a1780;border-radius:12px}
 #panier .panier-miniature {background:#14162a}
 .accueil .aide {background:linear-gradient(165deg,#090a17 10%,#11162d 70%,#1a1b37)}
 /* L'inclinaison du titre doit être indépendante de la hauteur des réponses. */
@@ -3065,11 +3066,17 @@ html:has(.recherche[open]),html.rideau-ouvert{overflow:hidden;overscroll-behavio
    position:fixed;inset:0;z-index:-1;transform:none;width:auto;height:100vh;height:100dvh;
    max-height:none;padding:calc(var(--nav-h) + 5dvh) 8vw max(6dvh,env(safe-area-inset-bottom));display:flex;
    flex-direction:column;align-items:stretch;gap:clamp(0px,1.3dvh,24px);overflow:auto;overscroll-behavior:contain;
+   scroll-padding-top:calc(var(--nav-h) + 6px);
    background:radial-gradient(ellipse at 120% 90%,#562632a6,transparent 58%),linear-gradient(145deg,#191c37,var(--verre-interface) 65%);
    border:0;border-radius:0;text-align:left;clip-path:inset(0 0 100%);visibility:hidden;
    animation:none;transition:clip-path var(--duree-interface) var(--souple),visibility 0s var(--duree-interface)
  }
  .nav.equipee .liaisons.ouverte-k{clip-path:inset(0);visibility:visible;transition-delay:0s}
+ /* En paysage très court ou à fort zoom, le centrage des cinq lignes
+    plaçait le premier lien derrière le logo, hors de la zone défilable. */
+ @media (orientation:landscape) and (max-height:320px) {
+   .nav.equipee .liaisons.ouverte-k{align-content:start;align-content:safe center}
+ }
  .nav.equipee .liaisons a{
    font:850 clamp(36px,min(12vw,9.3dvh),84px)/1.22 var(--texte);letter-spacing:-.07em;
    padding:0;min-height:54px;flex-shrink:0;opacity:0;transform:translateY(18px);

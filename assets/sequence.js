@@ -146,7 +146,57 @@
     const ctx=toile.getContext("2d",{alpha:false});
     if(!ctx)return;
     let voulu=0,actuel=-1,lecture=false,ferme=false,sens=1,delai=0,sorties=0;
-    const nettoyer=()=>{for(const frame of memoire.values())frame.close();memoire.clear()};
+    // Sur un téléphone dont les conversions couleur sont coûteuses, les
+    // préparer hors du fil des gestes. Jamais plus de deux images d'avance,
+    // aucune attente au rendu, même si le navigateur bloque le worker.
+    const pret=new Map();
+    let aide=null,enCours=-1,activer=false;
+    let mesurerCout=!!(window.Worker&&window.OffscreenCanvas&&window.VideoFrame?.prototype.clone);
+    function viderDessins(){
+      for(const image of pret.values())image.close();
+      pret.clear();
+      aide?.terminate();aide=null;enCours=-1;
+    }
+    function sansAide(){
+      activer=mesurerCout=false;
+      viderDessins();
+    }
+    function preparerDessin(){
+      if(!activer||ferme||document.hidden||calme.matches)return;
+      const direction=voulu===71?-1:voulu===0?1:sens;
+      for(const [i,dessin] of pret){
+        if((i-voulu)*direction<0||Math.abs(i-voulu)>2||i===actuel){
+          dessin.close();pret.delete(i);
+        }
+      }
+      if(enCours!==-1||pret.size>=2)return;
+      for(let pas=1;pas<=2;pas++){
+        const i=voulu+pas*direction,original=memoire.get(i);
+        if(!original||i===actuel||pret.has(i))continue;
+        try{
+          if(!aide){
+            const agent=aide=new Worker("/Site-Pokemon/assets/pose-film.js");
+            agent.onerror=e=>{e.preventDefault();if(aide===agent)sansAide()};
+            agent.onmessageerror=()=>{if(aide===agent)sansAide()};
+            agent.onmessage=({data})=>{
+              if(agent!==aide){data?.close();return}
+              if(!data){sansAide();return}
+              pret.set(enCours,data);enCours=-1;
+              preparerDessin();
+            };
+          }
+          const copie=original.clone();
+          enCours=i;
+          try{aide.postMessage(copie,[copie])}catch{copie.close();sansAide()}
+        }catch{sansAide()}
+        break;
+      }
+    }
+    const nettoyer=()=>{
+      viderDessins();
+      for(const frame of memoire.values())frame.close();
+      memoire.clear();
+    };
     const abandon=()=>{
       if(ferme)return;
       ferme=true;relai=null;clearTimeout(delai);nettoyer();
@@ -221,13 +271,21 @@
         for(const [i,f] of memoire)if(horsCache(i,n)){f.close();memoire.delete(i)}
       }
       if(actuel!==n&&memoire.has(n)){
-        try{ctx.drawImage(memoire.get(n),0,0)}catch{abandon();return}
+        const debut=mesurerCout&&telephone.matches?performance.now():0;
+        const dessin=pret.get(n);
+        try{ctx.drawImage(dessin||memoire.get(n),0,0)}catch{
+          if(!dessin){abandon();return}
+          sansAide();
+          try{ctx.drawImage(memoire.get(n),0,0)}catch{abandon();return}
+        }
+        if(debut&&performance.now()-debut>4){activer=true;mesurerCout=false}
         actuel=n;demande=n;
         if(!toile.parentNode){retirerPlan();plan.append(toile);cadre.classList.add("relai")}
         toile.dataset.temps=((n+.5)/cadence).toFixed(6);
       }
-      if(actuel===n&&cible>0)fait(cible,memoire.get(n));
+      if(actuel===n&&cible>0)fait(cible);
       anticiper();
+      preparerDessin();
     }
     addEventListener("pagehide",e=>{
       if(!e.persisted){ferme=true;clearTimeout(delai);nettoyer();if(dec.state!=="closed")dec.close()}
@@ -238,23 +296,36 @@
 
   // Étendre les couleurs du ciel et du sol hors du cadre en portrait.
   // Le film ne tourne pas et les deux adversaires restent dans le champ.
-  function prolonger(image){
+  let vignette=null;
+  function prolonger(){
     if(!c||!etroit||(projete&&!relai&&film.seeking))return;
     const pose=projete?demande:-2;
     if(reflet===pose || (projete?!relai&&film.readyState<2:!tirage.naturalWidth))return;
-    // Utiliser directement la pose H.264 pour les deux bandes du portrait.
-    // Relire la grande toile fraîchement dessinée peut bloquer le GPU.
-    const source=projete?(image||relai?.toile||film):tirage;
-    const w=source.displayWidth||source.videoWidth||source.naturalWidth||source.width;
-    const h=source.displayHeight||source.videoHeight||source.naturalHeight||source.height;
+    // La toile contient déjà la conversion couleur du film. Prendre les
+    // deux bandes dans ce dessin évite de convertir encore deux fois
+    // la même image H.264 sur les téléphones sans accélération graphique.
+    let source=projete?(relai?.toile||film):tirage;
+    let w=source.videoWidth||source.naturalWidth||source.width;
+    let h=source.videoHeight||source.naturalHeight||source.height;
     if(!w||!h)return;
     try{
+      // Sur le lecteur HTML, une seule copie vidéo suffit aussi. Garder
+      // la même échelle que les deux bandes de 100 × 80 pixels.
+      if(source===film){
+        if(!vignette){
+          const apercu=document.createElement("canvas");
+          apercu.width=100;apercu.height=Math.ceil(80/.225);
+          vignette=apercu.getContext("2d",{alpha:false});
+        }
+        if(vignette){
+          w=100;h=80/.225;
+          vignette.drawImage(film,0,0,w,h);
+          source=vignette.canvas;
+        }
+      }
       c.drawImage(source,0,0,w,h*.225,0,0,100,80);
       c.drawImage(source,0,h*.775,w,h*.225,0,80,100,80);
-    }catch{
-      if(image)prolonger();
-      return;
-    }
+    }catch{return}
     reflet=pose;
   }
   // Certains décodeurs signalent la fin de recherche avant la composition.
@@ -271,6 +342,9 @@
     });
   }
   const noms=cadre.querySelector(".duellistes");
+  const gauche=noms.querySelector(".psy"),droite=noms.querySelector(".spectre");
+  const traits=noms.querySelectorAll("i");
+  let decalage=-1,longueur=-1;
   const plan=cadre.querySelector(".plan-duel");
   // La teinte reste sous le dégradé et les légendes. Seule son opacité
   // change, sans repeindre le dégradé à chaque image d'entrée ou de sortie.
@@ -297,14 +371,24 @@
     noms.style.opacity=largeur.toFixed(3);
     noms.style.visibility=largeur?"visible":"hidden";
     if(largeur){
-      const ecart=(1-largeur)*28;
-      noms.style.setProperty("--ecart-duel",ecart.toFixed(2)+"px");
-      noms.style.setProperty("--traversee",avance.toFixed(4));
+      // Éviter de recalculer les styles hérités des titres à chaque
+      // mouvement des deux traits. Les courbes et positions sont inchangées.
+      const ecart=+((1-largeur)*28).toFixed(2);
+      if(ecart!==decalage){
+        decalage=ecart;
+        gauche.style.transform="translateX("+(-ecart)+"px)";
+        droite.style.transform="translateX("+ecart+"px)";
+      }
+      const fraction=+avance.toFixed(4);
+      if(longueur!==fraction){
+        longueur=fraction;
+        for(const trait of traits)trait.style.transform="scaleX("+(.32+fraction*.8)+")";
+      }
     }
     const zoom=1+.053*passage(.03,.365,t)-.053*passage(.365,.595,t)+.025*passage(.62,.798,t);
     plan.style.transform=zoom===1?"":"translate3d(-50%,-50%,0) scale("+zoom.toFixed(4)+")";
   }
-  function fait(t,image){
+  function fait(t){
     const oui=t>0&&charge&&!calme.matches&&!echec&&(!!relai||film.readyState>=2);
     if(!oui||!relai)retirerPlan();
     if(oui!==projete){
@@ -313,7 +397,7 @@
     }
     const rendu=projete?"video":"affiche";
     if(groupe.dataset.rendu!==rendu)groupe.dataset.rendu=rendu;
-    prolonger(image);
+    prolonger();
   }
   function repli(){
     if(echec||relai)return;
@@ -373,6 +457,7 @@
     }else if(cadre.style.getPropertyValue("--ombre-duel")!==densite)cadre.style.setProperty("--ombre-duel",densite);
     if(cadre.style.opacity!==a)cadre.style.opacity=a;
     const vue=sortie===1?"hidden":"";
+    const reprise=!vue&&cadre.style.visibility==="hidden";
     if(cadre.style.visibility!==vue){
       cadre.style.visibility=vue;
       clearTimeout(liberer);
@@ -382,7 +467,12 @@
     // Au retour d'un lien direct vers la collection, le film redevient
     // visible avant que la position normalisée ne quitte la dernière pose.
     if(!charge&&t>0&&sortie<1)charger();
-    if(t===dernier)return;
+    if(t===dernier){
+      // Dès que le film réapparaît derrière les cartes, précharger les
+      // derniers groupes libérés hors écran, avant le premier geste retour.
+      if(reprise&&relai&&!calme.matches)chercher();
+      return;
+    }
     if(t!==cible)retour=t<cible;
     cible=dernier=t;
     cinematographie(calme.matches||economiser||echec?0:t);

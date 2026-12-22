@@ -89,6 +89,10 @@
     nuage.append(groupe);
   };
   creerParticules();mobile.addEventListener("change",creerParticules);
+  // Le bouton panier est en dehors de la liste de liens, entre la
+  // collection et l'aide dans l'ordre de lecture de la page.
+  const panier=q(".nav-panier",nav),aide=liens.findIndex(a=>a.hash==="#aide");
+  if(panier&&aide>=0&&q("#panier"))liens.splice(aide,0,panier);
   const zones=liens.map(a=>document.getElementById(a.hash.slice(1)));
   let bordFilm=0,derriere=false;
   let seuils=[],seuilLecture=0,taille=0,courant=liens.findIndex(a=>a.hasAttribute("aria-current")),

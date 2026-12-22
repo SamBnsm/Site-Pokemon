@@ -45,6 +45,9 @@
     scene.append(piste);
     return piste;
   });
+  function monterAnneaux(){
+    if(!anneaux.length&&!calme.matches&&!section.classList.contains("statique"))anneaux=creerAnneaux();
+  }
   const pi=Math.PI, clamp=x=>Math.min(1,Math.max(0,x)), mel=(a,b,x)=>a+(b-a)*x;
   function courbe(a,b,p){
     const t=clamp((p-a)/(b-a));return t*t*(3-2*t);
@@ -174,7 +177,11 @@
   let retard=false,delaiAffiche=0;
   function attendreDessin(){
     clearTimeout(delaiAffiche);
-    delaiAffiche=setTimeout(()=>{retard=true;dimensions()},650);
+    delaiAffiche=setTimeout(()=>{
+      retard=true;
+      if(moteur&&w&&h)prevoir();
+      else dimensions();
+    },650);
   }
   function confirmerDessin(){
     if(delaiAffiche){
@@ -184,12 +191,14 @@
     if(!section.classList.contains("visible"))section.classList.add("visible");
   }
   function prevoir(){
+    if(!moteur&&!retard)return;
+    const y=scrollY;
     if(retard&&!document.hidden){
-      const y=scrollY;
-      affiche.style.display=y>=depart-1&&y<depart+course+h?"block":"";
+      const affichage=y>=depart-1&&y<depart+course+h?"block":"";
+      if(affiche.style.display!==affichage)affiche.style.display=affichage;
     }
     if(!moteur)return;
-    const y=scrollY, apres=y>depart+course+h*.5;
+    const apres=y>depart+course+h*.5;
     if(boutique!==apres){
       boutique=apres;
       navigation.classList.toggle("en-boutique",apres);
@@ -197,7 +206,9 @@
     dansLeChamp=procheDuStudio(y);
     if(!dansLeChamp){
       if(raf)cancelAnimationFrame(raf);
-      raf=0;position=-2;
+      // Si un retour rapide a interrompu un effacement en attente du
+      // worker, le redemander à la prochaine entrée avant les cartes.
+      raf=0;position=-2;toileVide=false;
       if(h&&w&&!document.hidden&&(dernierePose!==0||y>=depart))raccorder(y);
       if(!document.hidden)afficherChoix(!apres||calme.matches);
       return;
@@ -342,6 +353,12 @@
     const ouverture=1-courbe(.68,1,u);
     const changement=angle!==but;
     if(!changement&&p===position&&approche===u)return;
+    const raccord=p===0&&position===0;
+    // Avant la levée de la première carte, les trois modèles sont
+    // entièrement sous l'écran. Conserver le premier effacement au retour.
+    if(raccord&&!changement&&toileVide&&u<=.22&&approche<=.22){
+      approche=u;return;
+    }
     approche=u;
     position=p;
     let impulsion=0;
@@ -465,13 +482,29 @@
       if(liste.length||!toileVide)moteur.dessiner(liste,w,h);
     }catch{secourir();return}
     toileVide=!liste.length;
-    if(!ouvrier)confirmerDessin();
+    if(!ouvrier&&!toileVide)confirmerDessin();
     const premier=courbe(.828,1,u)*(1-courbe(.005,.108,p));
     afficherChoix(premier>.001);
     const verrou=premier<=.001||u<.975;
     if(choix.inert!==verrou)guide.inert=choix.inert=verrou;
     op(choix,premier);op(guide,premier);
     op(halo,.45*courbe(.59,.97,u)*(1-courbe(.005,.108,p)));
+    if(!reduit&&ouverture<1&&!anneaux.length)monterAnneaux();
+    if(!reduit&&anneaux.length){
+      const battement=Math.sin(pi*clamp((defilement-depart)/course)*6)**2;
+      const intensite=(1-ouverture)*(.43+.49*battement+.19*trio);
+      for(let plan=0;plan<2;plan++){
+        const piste=anneaux[plan];
+        op(piste,intensite);
+        if(!intensite)continue;
+        const echelle=.82+.17*plan+(.16+plan*.19)*battement;
+        const degres=(plan?-1:1)*(206*p+22*ouverture+11*impulsion);
+        piste.style.transform="translate3d("+((x0-w*.5)*.8)+"px,"+((y0-h*.5)*.79)+"px,0) rotate("+degres+"deg) scale("+echelle+")";
+      }
+    }
+    // Les décors et légendes qui suivent ne dépendent que de p. Une
+    // première mise à zéro suffit pendant le raccord dans les deux sens.
+    if(raccord)return;
     if(!reduit){
       const reveal=courbe(.015,.13,p)*(1-courbe(.43,.58,p));
       const sweep=courbe(.63,.78,p)*(1-courbe(.84,.977,p));
@@ -484,16 +517,6 @@
     const violet=courbe(.37,.46,p)*(1-courbe(.48,.573,p));
     op(azur,bleu);op(aurore,violet);
     op(feu,courbe(.035,.2,p)*(1-courbe(.763,.889,p))*(1-.89*bleu-.94*violet));
-    if(!reduit){
-      const battement=Math.sin(pi*clamp((defilement-depart)/course)*6)**2;
-      for(let plan=0;plan<2;plan++){
-        const piste=anneaux[plan];
-        const echelle=.82+.17*plan+(.16+plan*.19)*battement;
-        const degres=(plan?-1:1)*(206*p+22*ouverture+11*impulsion);
-        op(piste,(1-ouverture)*(.43+.49*battement+.19*trio));
-        piste.style.transform="translate3d("+((x0-w*.5)*.8)+"px,"+((y0-h*.5)*.79)+"px,0) rotate("+degres+"deg) scale("+echelle+")";
-      }
-    }
     op(poudre,lueur*(1-courbe(.75,.875,p)));
     const texte=courbe(.651,.732,p)*(1-courbe(.767,.86,p));
     op(mot,texte*.82);
@@ -548,7 +571,7 @@
   }
   function lancerOuvrier(){
     const agent=ouvrier=new Worker("/Site-Pokemon/assets/metal.js");
-    let derniere=null,occupe=false,envoi=0,controle=0;
+    let derniere=null,occupe=false,envoi=0,controle=0,avecCartes=false;
     function relayer(){
       clearTimeout(controle);
       if(agent===ouvrier)secourir();
@@ -564,7 +587,7 @@
     function transmettre(){
       if(occupe||!derniere||agent!==ouvrier)return;
       if(!dansLeChamp||document.hidden){derniere=null;return}
-      occupe=true;envoi=performance.now();
+      occupe=true;envoi=performance.now();avecCartes=derniere.liste.length>0;
       if(!controle)controle=setTimeout(verifier,2300);
       try{agent.postMessage(derniere)}catch{relayer()}
       derniere=null;
@@ -582,7 +605,7 @@
         };
         scene.dataset.rendu=data==="pret"?"3d-parallele":"2d-parallele";demarrer();
       }else if(data==="image"){
-        confirmerDessin();
+        if(avecCartes&&!toileVide&&dansLeChamp)confirmerDessin();
         occupe=false;transmettre();
       }
     };
@@ -656,10 +679,13 @@
     if(preparation)return;
     // Laisser le début du duel et les premiers gestes au lecteur vidéo.
     // Les liens directs et les sauts de position gardent la priorité.
-    const debut=telephone.matches&&!calme.matches&&scrollY<innerHeight*.65&&auDepart();
+    const debut=telephone.matches&&!calme.matches&&scrollY<innerHeight*2&&auDepart();
     if(e&&debut&&(e.type==="pointerdown"||e.type==="touchstart"))return;
-    if(e&&debut&&e.type!=="hashchange"){
-      if(!attente)attente=setTimeout(preparer,320);
+    // La galerie animée et le film se superposent pendant le premier
+    // écran. Lancer les textures juste après, même sur une machine lente
+    // où la galerie met plus de 320 ms à s'effacer.
+    if(e&&debut&&scrollY<innerHeight&&e.type!=="hashchange"){
+      if(!attente)attente=setTimeout(preparer,850);
       return;
     }
     clearTimeout(attente);
@@ -670,9 +696,13 @@
     const approcher=()=>section.classList.add("approche");
     if(debut)requestAnimationFrame(()=>requestAnimationFrame(approcher));
     else approcher();
-    anneaux=creerAnneaux();
     attendreDessin();
     lancer().catch(afficheSeule);
+    // Le premier geste donne la priorité aux cartes. Les particules ne
+    // sont visibles qu'à u > .68 et un accès direct les monte dans image().
+    if(debut&&window.requestIdleCallback)requestIdleCallback(monterAnneaux,{timeout:850});
+    else if(debut)setTimeout(monterAnneaux,800);
+    else monterAnneaux();
   }
   if(!auDepart()||scrollY>0)preparer();
   else {

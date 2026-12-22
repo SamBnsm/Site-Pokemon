@@ -90,6 +90,9 @@
     if(on){
       suspendus=tous("body>main,body>footer,body>.evitement").filter(el=>!el.inert);
       suspendus.forEach(el=>{el.inert=true});
+      // Sur les écrans courts, la dernière rubrique consultée a pu faire
+      // défiler le menu au-delà du premier lien, qui reçoit le focus.
+      liens.scrollTop=0;
       focus(q("a",liens));
     }else{
       suspendus.forEach(el=>{el.inert=false});suspendus=[];
@@ -119,6 +122,7 @@
     if(panneau)return;
     signal("guide");panneau=true;
     nav.classList.add("guide-ouvert");guide.inert=false;
+    guide.scrollTop=0;
     explorer.setAttribute("aria-expanded","true");
   }
   if(guide&&options["menu-guide"]){
@@ -173,15 +177,18 @@
   // Catalogue rendu par le générateur. Aucune saisie ne quitte la page.
   if(recherche&&options["recherche-locale"]&&recherche.showModal){
     const saisie=q("input",recherche),liste=q("ul",recherche),info=q("[role=status]",recherche);
-    const normaliser=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g," ").trim();
+    // HAL01, HAL-01 et HAL 01 désignent la même référence.
+    const normaliser=s=>s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+      .replace(/([a-z])(\d)/g,"$1 $2").replace(/[^a-z0-9]+/g," ").trim();
+    const cartes=tous(".fiche-kanto[data-nom]").map(c=>c.dataset.nom).join(" ");
     const entrees=tous("a[data-index]",guide).map(a=>({
       titre:q("b",a).textContent,ancre:a.hash,legende:q("small",a).textContent,
-      mots:a.dataset.index+" accessoires cartes pokemon",image:q("img",a)
+      mots:a.dataset.index+" accessoires cartes pokemon produits",image:q("img",a)
     }));
     for(const a of [...tous("a:not([data-index])",guide),q(".nav-panier",nav)]){
       const titre=a.hash==="#panier"?"Panier":a.textContent.replace("↗","").trim();
-      const mots=({"#duel":"combat video mewtwo ectoplasma","#contenu":"accueil cartes pokemon kanto",
-        "#energies":"cartes animation","#aide":"FAQ aide","#panier":"commande achat"})[a.hash]||"";
+      const mots=({"#duel":"combat video mewtwo ectoplasma","#contenu":"accueil galerie cartes pokemon kanto "+cartes,
+        "#energies":"cartes animation energies","#collection":"boutique","#aide":"FAQ aide","#panier":"commande achat"})[a.hash]||"";
       entrees.push({titre,ancre:a.hash,legende:"Rubrique",mots});
     }
     for(const entree of entrees)entree.cle=normaliser(entree.titre+" "+entree.mots);
@@ -204,7 +211,7 @@
     }
     function ouvrirRecherche(){
       signal("recherche");focus(loupe);saisie.value="";proposer();
-      recherche.showModal();focus(saisie);
+      recherche.showModal();recherche.scrollTop=0;focus(saisie);
     }
     loupe.hidden=false;
     loupe.addEventListener("click",ouvrirRecherche);
