@@ -136,6 +136,9 @@
   function confirmer(v){
     if(!v.lecteur.pret(v.sens>0?v.etape:71-v.etape,v.sens))return;
     v.etape++;
+    // Un changement de source au démarrage ne doit pas consommer la
+    // marge nécessaire aux recherches pendant le reste du combat.
+    if(v.etape===2)v.retard=0;
     v.limite=v.etape<71?limitePose(v):v.duree;
   }
   function tracer(t){
@@ -156,7 +159,11 @@
     // Les rafales, les inversions et les liens directs restent prioritaires.
     // Si le réseau est indisponible, la navigation se poursuit sur l'affiche.
     if(v.etape<71){
-      if(v.retard>=900||v.allure!==1)v.etape=71;
+      // Si la première réponse HD tarde, laisser au lecteur le temps de
+      // tenter la source compacte après son délai de 1,2 s. Aucune attente
+      // ajoutée quand les images sont disponibles, ni pour un autre geste.
+      const limite=v.etape<2&&v.sens>0?2200:900;
+      if(v.retard>=limite||v.allure!==1)v.etape=71;
       else if(v.temps+avance>v.limite){
         // Après l'amorce, une recherche terminée depuis le dernier dessin
         // permet d'avancer immédiatement, sans perdre un rafraîchissement.
