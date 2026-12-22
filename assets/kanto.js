@@ -92,7 +92,8 @@
     depart=Math.max(nav.offsetHeight+rayon+5,hauteur*(largeur/hauteur<.7?.124:.18));
     course=Math.max(1,document.documentElement.scrollHeight-document.documentElement.clientHeight);
     dernierY=-1;
-    seuils=zones.map(el=>el.id==='duel'?seuilLecture:el.getBoundingClientRect().top+scrollY-innerHeight*.34);
+    seuils=zones.map(el=>el.id==='duel'?(mouvement.matches?seuilLecture:Infinity):
+      el.getBoundingClientRect().top+scrollY-innerHeight*.34);
     bordFilm=duel?destinations.aube.getBoundingClientRect().top+scrollY:0;
     avant=-5;
   }

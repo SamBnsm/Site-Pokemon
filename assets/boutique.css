@@ -2459,7 +2459,8 @@ body:has(.journee) .pied.pied-boutique{background:#05071975}
   .galerie-duel .voute p{display:none}
 }
 @media(prefers-reduced-motion:reduce),(scripting:none){
- .galerie-duel #duel{top:0}
+ /* La scène animée est absente. La commande Défiler mène au studio. */
+ .galerie-duel #duel{top:100%;scroll-margin-top:calc(-1 * var(--nav-h))}
 }
 
 /* Éviter la superposition des cartes et des commandes sur les fenêtres courtes. */

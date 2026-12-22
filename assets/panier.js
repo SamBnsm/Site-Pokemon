@@ -240,9 +240,14 @@
     const annonce = q("[data-panier-annonce]"), erreur = q("[data-panier-erreur]");
     const avis = q("[data-paiement-annule]");
     const dominantes = JSON.parse(racine.dataset.dominantes || "{}");
+    const attente = el("p", { class: "panier-message", role: "status", text: "Chargement du panier…" });
+    erreur.before(attente);
     let produits, paiement, parReference, frais, tarifConnu;
 
     async function chargerCatalogue() {
+      erreur.hidden = true;
+      attente.hidden = false;
+      racine.setAttribute("aria-busy", "true");
       try {
         const reponse = await requete(CATALOGUE);
         if (!reponse.ok) throw new Error();
@@ -266,6 +271,9 @@
         erreur.replaceChildren("Catalogue indisponible. ",
           el("button", { class: "simulation-choix", type: "button", text: "Réessayer" }));
         erreur.querySelector("button").addEventListener("click", chargerCatalogue, { once: true });
+      } finally {
+        attente.hidden = true;
+        racine.removeAttribute("aria-busy");
         actualiserHauteurs();
       }
     }
@@ -438,6 +446,12 @@
       etatPaiement("disponible");
       annonce.textContent = "";
       window.location.hash = "confirmation";
+      if (statique && exemple) {
+        // L'historique de cet onglet retient uniquement le résultat fictif.
+        // Aucun identifiant de session ni liste d'articles n'y est copié.
+        const simulation = { etat: exemple.etat, totalCentimes: exemple.totalCentimes };
+        history.replaceState({ ...history.state, simulation }, "");
+      }
     }
 
     async function payer() {
@@ -530,14 +544,56 @@
       url.searchParams.delete("paiement");
       window.history.replaceState(window.history.state, "", url);
     }
+    let retourInitial = null;
+    if (statique) {
+      function restaurerRetour() {
+        if (location.hash !== "#confirmation") return;
+        const bilan = history.state?.simulation;
+        const valide = ["payee", "refusee", "expiree"].includes(bilan?.etat) &&
+          Number.isSafeInteger(bilan.totalCentimes) && bilan.totalCentimes >= 0;
+        if (!valide) {
+          // Un lien partagé ne contient aucun résultat de paiement.
+          history.replaceState(history.state, "", "#panier");
+          racine.scrollIntoView({ behavior: "instant" });
+          return;
+        }
+        if (!retour.hidden && retour.dataset.etat === bilan.etat &&
+            retour.dataset.totalDemo === String(bilan.totalCentimes)) return;
+        brancherRetour(retour, null, null, null, { ...bilan, simulation: true }, true);
+        retour.scrollIntoView({ behavior: "instant" });
+      }
+      addEventListener("hashchange", restaurerRetour);
+      if (location.hash === "#confirmation") {
+        // Chrome restaure parfois l'ancienne position avant que le panier,
+        // placé juste au-dessus du résultat, retrouve sa hauteur définitive.
+        const controle = new AbortController();
+        const signal = controle.signal;
+        const interrompre = () => controle.abort();
+        for (const nom of ["wheel", "pointerdown", "touchstart", "keydown", "hashchange"]) {
+          addEventListener(nom, interrompre, { once: true, passive: true, signal });
+        }
+        retourInitial = () => {
+          if (signal.aborted) return;
+          interrompre();
+          const section = retour.hidden ? racine : retour;
+          if (location.hash === "#" + section.id) section.scrollIntoView({ behavior: "instant" });
+        };
+      }
+      restaurerRetour();
+    }
     await chargerCatalogue();
+    if (retourInitial) {
+      const recentrer = () => requestAnimationFrame(() => requestAnimationFrame(retourInitial));
+      if (document.readyState === "complete") recentrer();
+      else addEventListener("pageshow", recentrer, { once: true });
+    }
     if (!statique && session !== null) await verifier(session);
     else if (annulation) annuler();
   }
 
   /* ---------- Retour de paiement : seul le serveur peut déclarer une commande payée ---------- */
 
-  async function brancherRetour(racine, session, construire, reverifier, exemple) {
+  async function brancherRetour(racine, session, construire, reverifier, exemple, historique = false) {
     const q = s => racine.querySelector(s);
     const titre = q("[data-retour-titre]"), texte = q("[data-retour-texte]"), note = q("[data-retour-note]"), lien = q("[data-retour-lien]");
     const afficher = (t, d, n = "") => { titre.textContent = t; texte.textContent = d; note.textContent = n; note.hidden = !n; };
@@ -551,26 +607,27 @@
       if (brut.ok) reponse = await brut.json();
     } catch { /* traité ci-dessous */ }
     racine.dataset.etat = reponse ? reponse.etat : "erreur";
+    if (statique && exemple) racine.dataset.totalDemo = String(exemple.totalCentimes);
     if (!reponse) {
       afficher("Confirmation en cours", "Le serveur n’a pas répondu. Votre panier est conservé.");
     } else if (reponse.etat === "payee") {
       // Le panier n'est touché que si cette session est celle d'une tentative encore ouverte dans ce navigateur.
-      const solde = await solderConfirmation(session);
+      const solde = !historique && await solderConfirmation(session);
       racine.dataset.solde = solde ? "solde" : "inchange";
-      construire();
+      if (!historique) construire();
       const reste = total(lire());
-      const suite = solde
+      const suite = historique ? "" : solde
         ? (reste ? ` Il reste ${articles(reste)} dans votre panier.` : " Les articles réglés ont été retirés de votre panier.")
         : " Votre panier actuel n’a pas été modifié.";
       afficher(reponse.simulation ? "Paiement simulé confirmé" : "Paiement confirmé",
-        `Montant confirmé de ${prix(reponse.totalCentimes)}.${suite}`,
+        `Montant ${reponse.simulation ? "simulé" : "confirmé"} de ${prix(reponse.totalCentimes)}.${suite}`,
         reponse.simulation ? "Simulation locale. Aucun encaissement ni envoi de colis." : "");
       if (!reste) {
         lien.replaceChildren("Revenir à la collection");
         lien.setAttribute("href", "#collection");
       }
     } else if (reponse.etat === "refusee" || reponse.etat === "expiree") {
-      await sousVerrou(() => ecrireTentatives(lireTentatives().filter(t => t.session !== session)));
+      if (!historique) await sousVerrou(() => ecrireTentatives(lireTentatives().filter(t => t.session !== session)));
       afficher(reponse.etat === "refusee" ? "Paiement refusé" : "Session expirée",
         "Vos articles sont conservés. Revenez au panier pour réessayer.");
     } else if (reponse.etat === "en_attente") {

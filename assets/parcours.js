@@ -105,6 +105,26 @@
     if(raf)cancelAnimationFrame(raf);
     raf=0;trajet=null;instant=-1;
   }
+  // Suspendre la caméra et son horloge sous les panneaux. Échap reprend
+  // à la même pose. Un lien choisi dans le panneau annule le trajet.
+  function synchroniserPanneau(){
+    const v=trajet;
+    if(!v)return;
+    if(!libre()){
+      if(raf)cancelAnimationFrame(raf);
+      raf=0;v.suspendu=true;
+    }else if(v.suspendu){
+      if(Math.abs(scrollY-dernier)>2){annuler();return}
+      v.suspendu=false;v.avant=performance.now();v.blocage=0;
+      if(!raf)raf=requestAnimationFrame(tracer);
+    }
+  }
+  const panneaux=new MutationObserver(synchroniserPanneau);
+  panneaux.observe(document.body,{subtree:true,attributeFilter:["open"]});
+  const navigation=q(".nav");
+  if(navigation)panneaux.observe(navigation,{attributeFilter:["class"]});
+  if(menu)panneaux.observe(menu,{attributeFilter:["aria-expanded"]});
+  document.addEventListener("close",synchroniserPanneau,true);
   // Les rappels d'une même image reçoivent le même horodatage. Relire
   // scrollY après chaque transformation force une mise en page synchrone.
   let instant=-1;
@@ -432,7 +452,9 @@
   addEventListener("pointerup",()=>{if(barre){barre=false;attendre(60)}},{passive:true});
   addEventListener("keydown",e=>{
     if(e.defaultPrevented||e.altKey||e.ctrlKey||e.metaKey||champ(e.target)||!accessible())return;
-    if(["Tab","Home","End"].includes(e.key)){annuler();if(e.key!=="Tab")lecture=false;return}
+    // Tab peut rester dans la barre fixe. Le focus sur une véritable
+    // destination est traité par focusin ou le défilement natif.
+    if(e.key==="Home"||e.key==="End"){annuler();lecture=false;return}
     if(e.key===" "&&e.target.closest?.("button,a,summary,[role=button]"))return;
     const sens=e.key===" "?(e.shiftKey?-1:1):({PageDown:1,PageUp:-1,ArrowDown:1,ArrowUp:-1})[e.key];
     if(sens&&avancer(sens,e.repeat))e.preventDefault();
@@ -469,6 +491,7 @@
   }
   reduit.addEventListener("change",()=>{annuler();reevaluer()});
   document.addEventListener("visibilitychange",()=>{
+    synchroniserPanneau();
     if(document.hidden)return;
     if(trajet)trajet.blocage=0;
     reevaluer();if(!trajet)attendre();

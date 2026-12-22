@@ -247,6 +247,22 @@
   // Les trois références imprimées sont présentées à plat, séparément du rendu 3D.
   const galerie=[...document.querySelectorAll(".fiche-kanto")], dialogue=q(".loupe");
   const agrandi=q(".agrandissement img",dialogue), rang=q(".rang",dialogue);
+  // <picture> choisit une résolution mais ne réessaie pas l'autre après
+  // une erreur réseau. Conserver les deux URL pour la loupe.
+  const tirages=galerie.map(bouton=>{
+    const recto=q("img",bouton),source=q("source",bouton);
+    const hd=recto.src,apercu=source?.srcset?new URL(source.srcset,document.baseURI).href:hd;
+    function secours(){
+      if(!recto.complete||recto.naturalWidth||hd===apercu)return;
+      recto.removeEventListener("error",secours);
+      const autre=recto.currentSrc===apercu?hd:apercu;
+      source.media="not all";
+      recto.src=autre;
+    }
+    recto.addEventListener("error",secours);
+    secours();
+    return {hd,apercu};
+  });
   const legendes=[...dialogue.querySelectorAll(".notice > :is(h2,.reference,.auteur)")];
   let selection=0, declencheur, animations=[], contact;
   function annulerLegende(){
@@ -262,16 +278,23 @@
     dialogue.dataset.type=d.type;
     rang.style.setProperty("--rang",selection);
     agrandi.alt=recto.alt;
-    if(telephone.matches&&recto.complete&&recto.currentSrc&&recto.currentSrc!==recto.src){
+    const {hd,apercu}=tirages[selection];
+    agrandi.onerror=()=>{
+      if(agrandi.complete&&!agrandi.naturalWidth&&agrandi.src===hd&&apercu!==hd){
+        agrandi.onerror=null;
+        agrandi.src=apercu;
+      }
+    };
+    if(recto.naturalWidth&&recto.currentSrc&&recto.currentSrc!==hd){
       // Donner tout de suite la bonne carte. Un décodage tardif ne doit jamais
       // réafficher le recto précédent après un balayage rapide.
       agrandi.src=recto.currentSrc;
       const pleine=new Image();
-      pleine.src=recto.src;
+      pleine.src=hd;
       pleine.decode().then(()=>{
         if(dialogue.open&&galerie[selection]===bouton)agrandi.src=pleine.src;
       }).catch(()=>{});
-    }else agrandi.src=recto.src;
+    }else agrandi.src=hd;
     q("#titre-loupe",dialogue).textContent=d.nom;
     q(".reference",dialogue).textContent="MEW "+d.numero+"/165  ·  "+d.type+"  ·  "+d.pv+" PV";
     q(".auteur",dialogue).textContent="Illustration de "+d.artiste;
