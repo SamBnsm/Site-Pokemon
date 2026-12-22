@@ -149,7 +149,11 @@
     let dt=Math.max(0,Math.min(70,t-v.avant));
     if(v.tactile&&!v.temps)dt=Math.max(dt,12);
     v.avant=t;
-    v.vitesse+=(v.allure-v.vitesse)*(1-Math.exp(-dt/105));
+    // Lisser uniquement les baisses de débit en descente. Au retour les
+    // octets sont déjà là, et une rafale choisit toujours sa propre vitesse.
+    const allure=v.sens>0&&v.etape>=2&&v.etape<71&&v.allure===1
+      ? v.lecteur.rythme?.()??1 : v.allure;
+    v.vitesse+=(allure-v.vitesse)*(1-Math.exp(-dt/105));
     // Après une image coûteuse, ne pas rattraper tout le temps perdu d'un
     // seul coup. Le duel garde ses poses et le studio sa courbe de mouvement.
     const pas=dt*v.vitesse;

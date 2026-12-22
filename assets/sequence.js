@@ -315,9 +315,12 @@
     addEventListener("pagehide",e=>{
       if(!e.persisted){ferme=true;clearTimeout(delai);nettoyer();if(dec.state!=="closed")dec.close()}
     });
-    const epuise=()=>disponible<71&&Math.round(cible/fin*71)>=disponible-2;
+    const epuise=()=>disponible<71&&indexPose(cible)>=disponible-2;
     const enReserve=i=>memoire.has(i);
-    relai={montrerPose,alimenter,abandon,toile,nettoyer,epuise,enReserve};
+    // Garder de l'avance sur les octets reçus. Une douzaine d'images
+    // représente environ 400 ms de défilement tactile à vitesse normale.
+    const rythme=()=>disponible===71?1:.52+.48*borne((disponible-voulu)/12);
+    relai={montrerPose,alimenter,abandon,toile,nettoyer,epuise,enReserve,rythme};
     alimenter(recu);
   }
 
@@ -515,6 +518,9 @@
   // Le trajet piloté et sa pose vidéo partagent le même rafraîchissement.
   // Les défilements libres gardent leur propre rappel (liens, barre, zoom).
   const lecteur={
+    rythme(){
+      return relai?.rythme() ?? (dernierPlan ? .52 : 1);
+    },
     afficher(t){
       if(raf)cancelAnimationFrame(raf);
       montrer(t);
