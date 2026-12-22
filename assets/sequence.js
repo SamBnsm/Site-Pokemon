@@ -61,7 +61,7 @@
   }
   // Ce préfixe contient les 32 premières images originales du MP4
   // compact. Décoder seulement les voisines de la pose affichée.
-  let debutCompact=null;
+  let debutCompact=null,rafale=false;
   async function ouvrirReserve(){
     const controle=new AbortController();
     const limite=setTimeout(()=>controle.abort(),2200);
@@ -125,8 +125,9 @@
       if(index&&transfert.hdInitiale&&!relai&&recu<index.groupes[7].octets)return;
       if(relai){
         // Lors d'un changement de qualité, ne jamais réduire l'avance
-        // déjà fournie par l'amorce, même si le premier paquet HD tarde.
-        const suivant=Math.min(71,Math.max(relai.amorce?31:0,demande+5));
+        // déjà fournie par l'amorce ou la vidéo en cours sur mobile.
+        const avance=relai.amorce?31:telephone.matches?relai.derniere():0;
+        const suivant=Math.min(71,Math.max(avance,demande+5));
         if(recu<(index?.groupes[suivant].octets??source.byteLength))return;
         relai.abandon();
       }
@@ -161,9 +162,13 @@
         // Certains navigateurs n'indiquent pas le débit. Mesurer seulement
         // le transfert, hors temps de réponse et après plusieurs paquets.
         const ms=transfert.paquet-origine;
+        // À double vitesse, une seconde de film peut dépasser 1,5 Mo.
+        // Profiter des images déjà reçues pour obtenir la suite légère
+        // si la HD n'avance plus au rythme du geste.
+        const tropLent=rafale&&!retour&&ms>200&&recu<taille*.75&&recu<ms*1350;
         const enRetard=cible>0&&!retour&&relai?.epuise()&&recu<ms*(telephone.matches?820:520);
-        if(transfert.hdInitiale&&ms>400&&recu<taille&&
-           (recu<320000&&recu<ms*500||recu<taille*.5&&enRetard)){
+        if(transfert.hdInitiale&&recu<taille&&(tropLent||
+           ms>400&&(recu<320000&&recu<ms*500||recu<taille*.5&&enRetard))){
           lecture.cancel().catch(()=>{});
           throw Error("Débit insuffisant pour la HD");
         }
@@ -207,7 +212,7 @@
         // Quelques octets isolés ne suffisent pas à décoder une image.
         const stagnant=relai?.amorce?silence>800:
           !telephone.matches&&relai&&maintenant-transfert.groupe>800;
-        if(stagnant||(relai?silence>320&&relai.epuise():silence>1200))controle.abort();
+        if(stagnant||(relai?silence>320&&(rafale||relai.epuise()):silence>1200))controle.abort();
       },100):0;
       // Si le transfert progresse encore, ne pas perdre les derniers
       // groupes d'une vidéo presque complète à cause de sa durée totale.
@@ -223,7 +228,9 @@
         fichier=await recevoir(reponse,transfert,suite);
         break;
       }catch{
-        if(src!==initiale||mobile&&!relai?.amorce)relai?.abandon();
+        // Le premier décodeur reste utilisable pendant le téléchargement
+        // du second fichier, y compris sur téléphone.
+        if(src!==initiale)relai?.abandon();
       }finally{
         clearInterval(veille);
         if(mobile)clearTimeout(limite);
@@ -456,7 +463,8 @@
       anticiper();
       preparerDessin();
     }
-    relai={montrerPose,alimenter,abandon,toile,nettoyer,epuise,enReserve,rythme,amorce,orienter};
+    relai={montrerPose,alimenter,abandon,toile,nettoyer,epuise,enReserve,rythme,amorce,orienter,
+      derniere:()=>disponible};
     alimenter(recu);
   }
 
@@ -654,7 +662,8 @@
   // Le trajet piloté et sa pose vidéo partagent le même rafraîchissement.
   // Les défilements libres gardent leur propre rappel (liens, barre, zoom).
   const lecteur={
-    rythme(){
+    rythme(rapide){
+      rafale=rapide;
       return relai?.rythme() ?? (dernierPlan ? .52 : 1);
     },
     afficher(t){
@@ -716,6 +725,7 @@
        film.networkState===film.NETWORK_IDLE)film.load();
   },{passive:true});
   addEventListener("orbite:depart-duel",e=>{
+    rafale=false;
     charger();
     if(e.detail)e.detail.lecteur=lecteur;
     if(e.detail?.tactile){

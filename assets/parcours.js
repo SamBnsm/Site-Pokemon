@@ -161,7 +161,7 @@
     // Une rafale de molette peut accélérer le film tant que les données
     // suivent. À la remontée, les images sont déjà sur la machine.
     const debit=v.sens>0&&v.etape<71&&(!v.tactile||v.etape>=2)
-      ? v.lecteur.rythme?.()??1 : 1;
+      ? v.lecteur.rythme?.(v.tactile&&v.allure>1)??1 : 1;
     const allure=debit<1?debit:v.allure;
     v.vitesse+=(allure-v.vitesse)*(1-Math.exp(-dt/105));
     // Après une image coûteuse, ne pas rattraper tout le temps perdu d'un
