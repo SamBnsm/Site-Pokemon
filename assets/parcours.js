@@ -137,9 +137,6 @@
     if(!v.lecteur.pret(v.sens>0?v.etape:71-v.etape,v.sens))return;
     v.etape++;
     v.blocage=0;
-    // Un changement de source au démarrage ne doit pas consommer la
-    // marge nécessaire aux recherches pendant le reste du combat.
-    if(v.etape===2)v.retard=0;
     v.limite=v.etape<71?limitePose(v):v.duree;
   }
   function tracer(t){
@@ -162,22 +159,18 @@
     // Un geste isolé garde le temps nécessaire aux 72 poses du duel.
     const plafond=v.tactile?(v.film?33:36):v.film&&(v.etape<71||v.allure===1)?49:Infinity;
     let avance=Math.min(pas,plafond);
-    // Au clavier et à la molette, ne compter que le blocage continu de
+    // Au toucher comme à la molette, ne compter que le blocage continu de
     // la pose en cours. Les retards de paquets distincts ne s'additionnent
     // jamais et une accélération ne désactive pas la synchronisation.
     if(v.etape<71){
-      const abandon=v.tactile
-        ? v.retard>=(v.etape<2&&v.sens>0?2200:900)||v.allure!==1
-        : v.blocage&&t-v.blocage>8000;
-      if(abandon)v.etape=71;
+      if(v.blocage&&t-v.blocage>8000)v.etape=71;
       else if(v.temps+avance>v.limite){
         // Après l'amorce, une recherche terminée depuis le dernier dessin
         // permet d'avancer immédiatement, sans perdre un rafraîchissement.
         if(v.etape>=2)confirmer(v);
         const reste=Math.max(0,v.limite-v.temps);
         if(avance>reste){
-          if(v.tactile)v.retard+=avance-reste;
-          else if(!v.blocage)v.blocage=t;
+          if(!v.blocage)v.blocage=t;
           avance=reste;
         }
       }
@@ -225,7 +218,7 @@
     }
     const lecteur=liaison.lecteur;
     const etape=lecteur&&!precedent&&Math.abs(ecart-h)<=2?0:71;
-    trajet={nom:cible.nom,lecture:cible.lecture,tactile,depart,fin,sens,film,suite,temps:0,duree,elan,retard:0,avant:performance.now(),lecteur,etape,allure:1,vitesse:1};
+    trajet={nom:cible.nom,lecture:cible.lecture,tactile,depart,fin,sens,film,suite,temps:0,duree,elan,blocage:0,avant:performance.now(),lecteur,etape,allure:1,vitesse:1};
     if(etape===0)trajet.limite=limitePose(trajet);
     dir=sens;
     raf=requestAnimationFrame(tracer);
@@ -404,7 +397,7 @@
   reduit.addEventListener("change",()=>{annuler();reevaluer()});
   document.addEventListener("visibilitychange",()=>{
     if(document.hidden)return;
-    if(trajet&&!trajet.tactile)trajet.blocage=0;
+    if(trajet)trajet.blocage=0;
     reevaluer();if(!trajet)attendre();
   });
   addEventListener("pageshow",e=>{if(e.persisted){reevaluer();if(!trajet)attendre()}});

@@ -59,13 +59,60 @@
     preparerPalette();
     chercher();
   }
-  async function recevoir(reponse,transfert){
+  // Ce préfixe contient les 32 premières images originales du MP4
+  // compact. Décoder seulement les voisines de la pose affichée.
+  let debutCompact=null;
+  async function ouvrirReserve(){
+    const controle=new AbortController();
+    const limite=setTimeout(()=>controle.abort(),2200);
+    try{
+      const r=await fetch("/Site-Pokemon/assets/duel-amorce.bin",{priority:"high",signal:controle.signal});
+      if(!r.ok)return;
+      // Dès deux groupes reçus, même si les six autres sont encore
+      // en transit, la première pose peut déjà être décodée.
+      const flux=r.body?.getReader();
+      let source=new Uint8Array(4096),index,recu=0,proprietaire=null;
+      while(true){
+        const bloc=flux?await flux.read():{value:new Uint8Array(await r.arrayBuffer())};
+        if(bloc.done)break;
+        if(!preparation||echec||relai!==proprietaire||calme.matches){controle.abort();return}
+        const octets=bloc.value;
+        if(!index&&recu+octets.length>=4096){
+          source.set(octets.subarray(0,4096-recu),recu);
+          const p=new TextDecoder("latin1").decode(source).indexOf("mdat")-4;
+          if(p<0)return;
+          const taille=p+new DataView(source.buffer).getUint32(p);
+          if(taille<=4096||taille>1024*1024)return;
+          const entete=source;
+          source=new Uint8Array(taille);source.set(entete);
+          index=indexer(source.buffer,4096);
+          if(!index)return;
+        }
+        source.set(octets,recu);recu+=octets.length;
+        if(proprietaire)proprietaire.alimenter(recu);
+        else if(index&&recu>=index.groupes[7].octets){
+          preparerRelai(source.buffer,recu,index,true);
+          proprietaire=relai;
+        }
+        if(!flux)break;
+      }
+      if(preparation&&index?.groupes[31].octets===recu)debutCompact={source,recu};
+    }catch{ /* La vidéo complète reste utilisable sans l'amorce. */ }
+    finally{clearTimeout(limite)}
+  }
+  async function recevoir(reponse,transfert,suite){
     transfert.paquet=performance.now();
-    const taille=Number(reponse.headers.get("Content-Length"));
+    // Si le serveur ignore Range, il renvoie le fichier entier. Ne
+    // jamais ajouter le préfixe une deuxième fois dans ce cas.
+    const partiel=reponse.status===206;
+    const debut=partiel?suite?.recu:0;
+    const taille=partiel?suite?.source.length:Number(reponse.headers.get("Content-Length"));
+    if(partiel&&(!suite||reponse.headers.get("Content-Range")!=="bytes "+debut+"-"+(taille-1)+"/"+taille))
+      throw Error("Plage vidéo inattendue");
     // Chaque réponse a son propre index. Pendant une reprise, continuer
     // à lire les groupes déjà en mémoire. Les octets de la nouvelle
     // vidéo ne doivent jamais avancer l'index de l'ancienne.
-    let index,demarre=false;
+    let index,demarre=partiel&&relai?.amorce;
     function alimenter(source,recu){
       if(natifSeul||recu<4096)return;
       if(demarre){
@@ -75,8 +122,11 @@
       if(index===undefined){
         try{index=indexer(source,recu)||null}catch{index=null}
       }
+      if(index&&transfert.hdInitiale&&!relai&&recu<index.groupes[7].octets)return;
       if(relai){
-        const suivant=Math.min(71,Math.max(0,demande)+5);
+        // Lors d'un changement de qualité, ne jamais réduire l'avance
+        // déjà fournie par l'amorce, même si le premier paquet HD tarde.
+        const suivant=Math.min(71,Math.max(relai.amorce?31:0,demande+5));
         if(recu<(index?.groupes[suivant].octets??source.byteLength))return;
         relai.abandon();
       }
@@ -90,12 +140,17 @@
     }
     if(!reponse.body?.getReader||!Number.isSafeInteger(taille)||
         taille<4096||taille>8*1024*1024||reponse.headers.has("Content-Encoding")){
-      const source=await reponse.arrayBuffer();
+      const bloc=await reponse.arrayBuffer();
+      if(partiel){
+        if(bloc.byteLength+debut!==taille)throw Error("Fichier incomplet");
+        suite.source.set(new Uint8Array(bloc),debut);
+      }
+      const source=partiel?suite.source.buffer:bloc;
       alimenter(source,source.byteLength);
       return source;
     }
-    const source=new Uint8Array(taille),lecture=reponse.body.getReader(),debut=performance.now();
-    let recu=0;
+    const source=partiel?suite.source:new Uint8Array(taille),lecture=reponse.body.getReader(),origine=performance.now();
+    let recu=debut;
     try{
       while(true){
         const {value,done}=await lecture.read();
@@ -105,7 +160,7 @@
         recu+=value.byteLength;
         // Certains navigateurs n'indiquent pas le débit. Mesurer seulement
         // le transfert, hors temps de réponse et après plusieurs paquets.
-        const ms=transfert.paquet-debut;
+        const ms=transfert.paquet-origine;
         const enRetard=cible>0&&!retour&&relai?.epuise()&&recu<ms*(telephone.matches?820:520);
         if(transfert.hdInitiale&&ms>400&&recu<taille&&
            (recu<320000&&recu<ms*500||recu<taille*.5&&enRetard)){
@@ -128,8 +183,20 @@
     }
     preparation=true;
     const initiale=url;
+    let secours=0,ouverture;
+    if(!natifSeul&&cible===0&&scrollY<2){
+      // Ne pas doubler les transferts sur une connexion rapide. Si
+      // l'ouverture HD est déjà en mémoire, elle suffit au premier geste.
+      if(initiale===compact)ouverture=ouvrirReserve();
+      else secours=setTimeout(()=>{
+        if(!relai&&preparation&&url===hd)ouverture=ouvrirReserve();
+      },65);
+    }
     for(const src of [initiale,initiale===hd?compact:hd]){
       url=src;
+      // Si la HD s'interrompt en cours d'amorce, laisser celle-ci
+      // alimenter le lecteur avant de demander uniquement la suite.
+      if(src===compact&&ouverture)await ouverture;
       const controle=new AbortController();
       const transfert={paquet:performance.now(),hdInitiale:initiale===hd&&src===hd};
       // Sur ordinateur, profiter des images restantes pour amorcer le
@@ -138,7 +205,8 @@
         if(document.hidden||calme.matches||!cible||retour)return;
         const maintenant=performance.now(),silence=maintenant-transfert.paquet;
         // Quelques octets isolés ne suffisent pas à décoder une image.
-        const stagnant=!telephone.matches&&relai&&maintenant-transfert.groupe>800;
+        const stagnant=relai?.amorce?silence>800:
+          !telephone.matches&&relai&&maintenant-transfert.groupe>800;
         if(stagnant||(relai?silence>320&&relai.epuise():silence>1200))controle.abort();
       },100):0;
       // Si le transfert progresse encore, ne pas perdre les derniers
@@ -148,19 +216,23 @@
       const limite=mobile?setTimeout(()=>controle.abort(),attente):
         setInterval(()=>{if(performance.now()-transfert.paquet>=attente)controle.abort()},500);
       try{
-        const reponse=await fetch(src,{signal:controle.signal,priority:"high"});
+        const suite=src===compact?debutCompact:null;
+        const headers=suite?{Range:"bytes="+suite.recu+"-"}:undefined;
+        const reponse=await fetch(src,{signal:controle.signal,priority:"high",headers});
         if(!reponse.ok)throw Error("Vidéo indisponible");
-        fichier=await recevoir(reponse,transfert);
+        fichier=await recevoir(reponse,transfert,suite);
         break;
       }catch{
-        if(mobile||src!==initiale)relai?.abandon();
+        if(src!==initiale||mobile&&!relai?.amorce)relai?.abandon();
       }finally{
         clearInterval(veille);
         if(mobile)clearTimeout(limite);
         else clearInterval(limite);
       }
     }
+    clearTimeout(secours);
     preparation=false;
+    debutCompact=null;
     if(!relai)natif();
     else chercher();
   }
@@ -199,7 +271,7 @@
     if(pos!==source.byteLength)return;
     return {options,largeur,hauteur,groupes};
   }
-  function preparerRelai(source,recu,{options,largeur,hauteur,groupes}){
+  function preparerRelai(source,recu,{options,largeur,hauteur,groupes},amorce=false){
     const memoire=new Map();
     // Garder les groupes H.264 entiers dans les deux sens, y compris sur PC.
     const voisinage=[0,1,-1,2,-2,3,4,-3];
@@ -264,6 +336,7 @@
     const abandon=()=>{
       if(ferme)return;
       ferme=true;relai=null;clearTimeout(delai);nettoyer();
+      removeEventListener("pagehide",quitter);
       if(dec.state!=="closed")dec.close();
       // Garder le dernier dessin jusqu'à ce que le lecteur de secours
       // dispose réellement de sa première image.
@@ -357,9 +430,10 @@
       anticiper();
       preparerDessin();
     }
-    addEventListener("pagehide",e=>{
+    function quitter(e){
       if(!e.persisted){ferme=true;clearTimeout(delai);nettoyer();if(dec.state!=="closed")dec.close()}
-    });
+    }
+    addEventListener("pagehide",quitter);
     const epuise=()=>amorceFragile()||disponible<71&&indexPose(cible)>=disponible-2;
     const enReserve=i=>memoire.has(i);
     // Garder de l'avance sur les octets reçus. Une douzaine d'images
@@ -367,7 +441,12 @@
     function rythme(){
       if(disponible===71)return 1;
       const avance=disponible-voulu;
-      if(telephone.matches)return .52+.48*borne(avance/12);
+      if(telephone.matches){
+        // En attendant la suite de l'amorce, étaler la marge sur le
+        // premier mouvement plutôt que de s'arrêter à l'image 31.
+        if(amorce)return .4+.6*borne((avance-3)/32);
+        return .52+.48*borne(avance/12);
+      }
       if(voulu<2&&!amorceFragile())return 1;
       // Sur PC, répartir l'attente selon la part du film restant déjà
       // reçue. Garder un groupe d'avance pour absorber les arrivées
@@ -375,7 +454,7 @@
       const reserve=Math.max(14,.72*(71-voulu));
       return .30+.70*borne((avance-4)/reserve);
     }
-    relai={montrerPose,alimenter,abandon,toile,nettoyer,epuise,enReserve,rythme};
+    relai={montrerPose,alimenter,abandon,toile,nettoyer,epuise,enReserve,rythme,amorce};
     alimenter(recu);
   }
 
@@ -619,21 +698,13 @@
   addEventListener("scroll",demander,{passive:true});
   addEventListener("resize",dimensions);
   addEventListener("pageshow",e=>{if(e.persisted||location.hash)dimensions()});
-  // Amorcer sur les deux formats après le premier affichage, y compris si
-  // le premier geste est une molette. Ne pas concurrencer le visuel initial.
+  // Le script est différé et l'affiche déjà demandée en priorité.
+  // Préparer le combat en parallèle, sans attendre la fin de l'intro.
   function amorcer(){
     if(document.hidden||scrollY>0||location.hash&&location.hash!=="#contenu")return;
-    if(/(^|-)2g$/.test(navigator.connection?.effectiveType||""))return;
     charger();
   }
-  const amorcerApresAffichage=()=>requestAnimationFrame(()=>requestAnimationFrame(amorcer));
-  // Dès que le fond initial est disponible, amorcer le film sans
-  // attendre le chargement du reste de la boutique.
-  if(tirage.complete)amorcerApresAffichage();
-  else{
-    tirage.addEventListener("load",amorcerApresAffichage,{once:true});
-    tirage.addEventListener("error",amorcerApresAffichage,{once:true});
-  }
+  amorcer();
   addEventListener("touchstart",()=>{
     if(telephone.matches&&scrollY<2)charger();
     if(!relai&&!preparation&&!echec&&film.hasAttribute("src")&&!film.readyState&&

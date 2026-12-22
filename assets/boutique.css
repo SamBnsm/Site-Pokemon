@@ -1935,7 +1935,7 @@ body{background:var(--encre-k)}
  position:relative;overflow:clip;isolation:isolate;text-align:center;
  height:max(100svh,584px);color:var(--lait);background:#0b0f23;
 }
-.ecrin,.panorama,.filantes,.poussiere,.couronne{position:absolute;inset:0;pointer-events:none}
+.ecrin,.couronne{position:absolute;inset:0;pointer-events:none}
 .ecrin{overflow:hidden;isolation:isolate;z-index:-2}
 /* Seuls les reflets et les orbites se dissipent au bord du plan.
    Le film, les cartes et leurs commandes restent hors du masque. */
@@ -1944,7 +1944,6 @@ body{background:var(--encre-k)}
  -webkit-mask-image:var(--fondu-kanto);
  mask-image:var(--fondu-kanto)
 }
-.panorama{inset:-1.6% -1.3%;transform-origin:50% 65%}
 .voute{position:absolute;inset:12.45% 0 auto;pointer-events:none;color:var(--ton)}
 .voute p{
  display:flex;align-items:center;justify-content:center;gap:13px;
@@ -1976,7 +1975,7 @@ body{background:var(--encre-k)}
 }
 .orbite-lum b{left:100%}
 .orbite-lum:nth-child(2) :is(i,b){width:9px}
-.orbite-lum :is(i,b)::before,.poussiere b::after{
+.orbite-lum :is(i,b)::before{
  content:"";display:block;width:100%;height:100%;background:#fffadf;
  clip-path:polygon(50% 0,60% 39%,100% 50%,60% 61%,50% 100%,40% 61%,0 50%,40% 39%);
 }
@@ -2029,7 +2028,6 @@ body{background:var(--encre-k)}
  .trio{top:51%}.acces-kanto{bottom:15%}
  .heures,.descendre{bottom:3.3%}
  .moment{display:block}
- .panorama{inset:0 -1%}
 }
 @media(max-width:680px){
  .moment{display:none}
@@ -2102,20 +2100,10 @@ body{background:var(--encre-k)}
  .cadran button:hover svg{transform:rotate(18deg) scale(1.13)}
  .souris i{animation:devaler 1.94s ease-in-out infinite}
  .souris{transition:translate .43s var(--souple)}.descendre:hover .souris{translate:0 6px}
- .panorama{will-change:transform}
- .filantes i{position:absolute;height:1px;width:clamp(72px,11vw,200px);background:linear-gradient(90deg,white,transparent);
-   rotate:-26deg;top:15%;left:76%;opacity:0;animation:meteore 7.8s 1.55s infinite both}
- .filantes i:before{content:"";position:absolute;left:0;top:-1px;width:4px;height:4px;border-radius:50%;background:#fffcde;box-shadow:0 0 7px 2px var(--horizon)}
- .filantes i+i{animation-delay:4s;top:22%;left:15%;animation-duration:9.2s}
- .filantes i+i+i{animation-delay:2.1s;top:23%;left:85%;animation-duration:7.8s}
- .poussiere :is(i,b){position:absolute;left:var(--x);bottom:var(--y);height:var(--e);width:var(--e);border-radius:100%;
-  animation:envoler var(--d) var(--r) infinite both;opacity:0}
- .poussiere i{background:#fffadd;box-shadow:0 0 5px 2px var(--horizon)}
- .poussiere b{animation-name:scintiller}
  .orbite-lum i,.orbite-lum b{animation:pulsation 2.8s ease-in-out infinite alternate}
  .orbite-lum b{animation-delay:-2.3s}
- .kanto:not(.en-vue) :is(.filantes i,.poussiere i,.poussiere b,.orbite-lum i,.orbite-lum b,.souris i),
- html:has(dialog[open]) .kanto :is(.filantes i,.poussiere i,.poussiere b,.orbite-lum i,.orbite-lum b,.souris i){animation-play-state:paused}
+ .kanto:not(.en-vue) :is(.orbite-lum i,.orbite-lum b,.souris i),
+ html:has(dialog[open]) .kanto :is(.orbite-lum i,.orbite-lum b,.souris i){animation-play-state:paused}
  .viseur::before{border-color:#ffebbeaa}
  .viseur[data-sur=carte]::before{width:42px;height:42px;left:-21px;top:-21px;border-color:#fffefa;background:#10102330;scale:1.15}
  .coquille{background-color:#090a17}
@@ -2124,14 +2112,10 @@ body{background:var(--encre-k)}
  .capsule b{background:#ffeed7;box-shadow:0 0 0 6px #08080b,0 0 0 9px #fff2cb99,0 0 54px 7px #ff725e66}
  .capsule b:after{content:"";position:absolute;inset:17%;border-radius:50%;background:radial-gradient(circle at 35% 20%,#fff3d4, #ff763f 55%,#af2532);box-shadow:0 0 0 3px #201929}
  .loupe .notice{animation:ouvrir-menu .42s var(--souple)}
- .etincelle{position:fixed;pointer-events:none;z-index:55;aspect-ratio:1;width:var(--large);border-radius:50%;background:var(--etincelle);box-shadow:0 0 7px var(--etincelle)}
 }
 @keyframes ouvrir-menu{from{opacity:0;translate:0 -12px}to{opacity:1;translate:0 0}}
 @keyframes pulsation{0%{scale:.68;opacity:.72}100%{scale:1.1;opacity:1}}
 @keyframes devaler{0%{translate:0 -2px;opacity:0}20%,55%{opacity:1}90%,100%{translate:0 11px;opacity:0}}
-@keyframes envoler{0%,100%{opacity:0}24%,74%{opacity:.9}0%{transform:translate(0,0) scale(.3)}100%{transform:translate(3vw,-16svh) scale(.84) rotate(140deg)}}
-@keyframes scintiller{0%,100%{transform:rotate(-60deg) scale(.25);opacity:.2}50%{transform:rotate(12deg) scale(1);opacity:.94}}
-@keyframes meteore{0%,34%,100%{opacity:0}0%{transform:translateX(15vw) scaleX(.24)}9%{opacity:.95}25%{transform:translateX(-22vw) scaleX(1);opacity:0}}
 
 @media(max-aspect-ratio:13/10){
  .kanto{--carte:22.3vw}
@@ -2226,7 +2210,6 @@ body{background:var(--encre-k)}
  #collection .index-collection nav{width:100%}
 }
 @media(prefers-reduced-motion:reduce){
- .kanto .poussiere,.kanto .filantes{display:none}
  #energies .manifeste{display:none}
 }
 @media(max-aspect-ratio:91/100){
@@ -2265,8 +2248,7 @@ body{background:var(--encre-k)}
     .kanto:not(.exploration) *{box-shadow:none!important;text-shadow:none!important}
   }
   .kanto:not(.exploration) .souris i{animation:none}
-  .kanto:not(.exploration) :is(.poussiere,.couronne,.filantes){display:none}
-  .kanto:not(.exploration) .panorama{transform:none!important;will-change:auto}
+  .kanto:not(.exploration) .couronne{display:none}
 }
 
 /* Au premier geste, éviter de repeindre trois ombres floues à chaque
@@ -2281,11 +2263,6 @@ body{background:var(--encre-k)}
   }
   .kanto.exploration .fiche-kanto:not(:hover,:focus-visible)::before{
     opacity:1;transform:translateY(10%)
-  }
-  .kanto .poussiere i{box-shadow:none}
-  .kanto .poussiere i::before{
-    content:"";position:absolute;inset:-7px;
-    background:radial-gradient(closest-side,var(--horizon),transparent);z-index:-1
   }
 }
 

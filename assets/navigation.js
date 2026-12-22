@@ -11,6 +11,14 @@
   const css=getComputedStyle(racine),actif=nom=>parseFloat(css.getPropertyValue("--"+nom))!==0;
   const focus=el=>el?.focus({preventScroll:true});
   const signal=detail=>document.dispatchEvent(new CustomEvent("orbite:panneau",{detail}));
+  // Le guide est masqué par transparence. Même en chargement différé,
+  // ses trois photos concurrenceraient le film dès l'ouverture du site.
+  function illustrer(conteneur){
+    for(const image of tous("img[data-vignette]",conteneur)){
+      image.src=image.dataset.vignette;
+      delete image.dataset.vignette;
+    }
+  }
   let rideau=false,panneau=false,epingle=false,delai,retour;
   const duree=nom=>Math.max(0,parseFloat(css.getPropertyValue("--"+nom))||0);
   const attenteRetour=duree("retour-nav"),attenteSurvol=duree("attente-survol");
@@ -78,6 +86,7 @@
       // Les trois vignettes ne sont demandées qu'à la première ouverture.
       if(guide&&options["menu-guide"]&&!q(".offre-mobile",liens)){
         const offre=q(".guide-collection",guide).cloneNode(true);
+        illustrer(offre);
         offre.className="offre-mobile";liens.append(offre);
       }
     }
@@ -121,6 +130,7 @@
     if(fixe)epingle=true;
     if(panneau)return;
     signal("guide");panneau=true;
+    illustrer(guide);
     nav.classList.add("guide-ouvert");guide.inert=false;
     guide.scrollTop=0;
     explorer.setAttribute("aria-expanded","true");
@@ -202,7 +212,7 @@
         const li=document.createElement("li"),a=document.createElement("a"),prix=document.createElement("small");
         a.href=entree.ancre;
         if(entree.image){
-          const image=entree.image.cloneNode();image.loading="eager";a.append(image);
+          const image=entree.image.cloneNode();a.append(image);illustrer(a);
         }
         prix.textContent=entree.legende;
         a.append(entree.titre,prix);li.append(a);fragment.append(li);

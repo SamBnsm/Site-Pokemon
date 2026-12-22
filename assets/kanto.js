@@ -15,7 +15,7 @@
   }
   // Un même repère pour les fonds, le soleil et les raccourcis, même
   // quand la hauteur change après l’ouverture d’une fiche ou du panier.
-  const ecrin=q(".ecrin"),panneau=q(".panorama"),heures=q(".heures"),ciel=q(".journee"),
+  const ecrin=q(".ecrin"),heures=q(".heures"),ciel=q(".journee"),
     soir=q(".ciel-soir"),nuit=q(".ciel-nuit"),soleil=q(".astre"),
     couchant=q("i",soleil),ombre=q(".ombre-lecture"),halo=q(".rayonnement");
   const destinations={aube:q("#energies"),soir:q("#collection"),nuit:q(".pied-boutique")};
@@ -71,23 +71,9 @@
     halo.style.transform=soleil.style.transform="translate3d("+(x-rayon).toFixed(2)+"px,"+(h-rayon).toFixed(2)+"px,0)";
   }
 
-  const nuage=q(".poussiere"),titre=q(".lettrage"),lettres=tous("path",titre);
+  const titre=q(".lettrage"),lettres=tous("path",titre);
   const cercle=q(".couronne"), aura=q(".aura-trio"), cielMatin=q(".ciel-jour img");
   const bandeau=q(".voute p"),orbites=tous(".orbite-lum"),invitation=q(".invitation");
-  const creerParticules=()=>{
-    nuage.replaceChildren();
-    if(!mouvement.matches)return;
-    const groupe=document.createDocumentFragment(),n=mobile.matches?14:32;
-    for(let i=0;i<n;i++){
-      const grosse=i%5===0,etoile=document.createElement(grosse?"b":"i");
-      // Les plus grandes étoiles bordent le ciel à gauche et à droite.
-      const place=4+((i*33.3+4.4)%22),x=i%2?100-place:place;
-      etoile.style.cssText="--x:"+x+"%;--y:"+(grosse?43+i*7%40:4+i*23%54)+"%;--r:"+(-i*.65)+"s;--d:"+(grosse?3+i%4:6+i%7)+"s;--e:"+(grosse?7+i%9:1+i%3)+"px";
-      groupe.append(etoile);
-    }
-    nuage.append(groupe);
-  };
-  creerParticules();mobile.addEventListener("change",creerParticules);
   // Le bouton panier est en dehors de la liste de liens, entre la
   // collection et l'aide dans l'ordre de lecture de la page.
   const panier=q(".nav-panier",nav),aide=liens.findIndex(a=>a.hash==="#aide");
@@ -139,7 +125,6 @@
     dernier=t;
     rx+=k*(px-rx);ry+=k*(py-ry);
     if(Math.abs(rx-px)+Math.abs(ry-py)>.045)prevoir();
-    panneau.style.transform="translate3d("+rx.toFixed(2)+"px,"+(ry+p*taille*.25).toFixed(2)+"px,0) scale("+(1+p*.12).toFixed(4)+")";
     // Deux parallaxes opposées derrière le titre et les tirages immobiles.
     cercle.style.transform="translate3d("+(-1.5*rx).toFixed(2)+"px,"+(ry*1.6+p*taille*.31).toFixed(2)+"px,0) rotate("+(-p*49-rx*.26).toFixed(2)+"deg) scale("+(1+p*.8).toFixed(3)+")";
     titre.style.transform="translate3d("+(-rx*.72).toFixed(2)+"px,"+(-ry*.72).toFixed(2)+"px,0)";
@@ -159,7 +144,6 @@
     }
     orbites[0].style.transform="rotate("+(-9+p*37)+"deg) scale("+(1+p*.67)+")";
     orbites[1].style.transform="rotate("+(8-p*48)+"deg) scale("+(1+p*.84)+")";
-    nuage.style.transform="translate3d(0,"+(-p*15)+"%,0)";
   }
   function centrer(){px=py=0;prevoir()}
   hero.addEventListener("pointermove",e=>{
@@ -182,9 +166,8 @@
   const apparitions=[];
   mouvement.addEventListener("change",()=>{
     if(!mouvement.matches)preparerCiel();
-    creerParticules();
     if(!mouvement.matches){
-      for(const el of [panneau,nuage,bandeau,cercle,titre,aura,cielMatin,...orbites,...lettres])el.style.removeProperty("transform");
+      for(const el of [bandeau,cercle,titre,aura,cielMatin,...orbites,...lettres])el.style.removeProperty("transform");
       for(const a of apparitions)a.cancel();
       ecrin.style.removeProperty("opacity");
       soir.style.removeProperty("--recul");nuit.style.removeProperty("--recul");px=py=rx=ry=0;
@@ -202,23 +185,4 @@
         {duration:670,delay:delai+160,easing:clicCourt.easing,fill:"backwards"}));
     }
   }
-  // Étincelles brèves et bornées, en dehors des illustrations, formulaires et fenêtres.
-  let derniere=0;
-  document.addEventListener("click",e=>{
-    if(!mouvement.matches||!e.detail||performance.now()-derniere<140)return;
-    const bouton=e.target.closest(".invitation,.cadran button,.nav a,.audio,.choix button,.bouton,.volet summary");
-    if(!bouton||bouton.closest("dialog"))return;
-    derniere=performance.now();
-    for(let i=0;i<9;i++){
-      const d=document.createElement("i");
-      d.className="etincelle";d.setAttribute("aria-hidden","true");
-      d.style.cssText="left:"+e.clientX+"px;top:"+e.clientY+"px;--large:"+(2+i%4)+"px;--etincelle:"+(i%2?"#ffd68a":"#ff764c");
-      document.body.append(d);
-      const a=i/9*2*Math.PI,l=27+(i%3)*16;
-      const anim=d.animate([{transform:"scale(.6)"},{opacity:1,offset:.12},
-        {opacity:0,transform:"translate("+Math.cos(a)*l+"px,"+(Math.sin(a)*l+5)+"px) scale(.1)"}],
-        {duration:560,easing:"cubic-bezier(.17,.61,.31,1)"});
-      anim.onfinish=anim.oncancel=()=>d.remove();
-    }
-  });
 })();
