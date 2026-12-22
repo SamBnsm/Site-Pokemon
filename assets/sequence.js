@@ -62,10 +62,36 @@
   async function recevoir(reponse,transfert){
     transfert.paquet=performance.now();
     const taille=Number(reponse.headers.get("Content-Length"));
+    // Chaque réponse a son propre index. Pendant une reprise, continuer
+    // à lire les groupes déjà en mémoire. Les octets de la nouvelle
+    // vidéo ne doivent jamais avancer l'index de l'ancienne.
+    let index,demarre=false;
+    function alimenter(source,recu){
+      if(natifSeul||recu<4096)return;
+      if(demarre){
+        if(relai?.alimenter(recu))transfert.groupe=transfert.paquet;
+        return;
+      }
+      if(index===undefined){
+        try{index=indexer(source,recu)||null}catch{index=null}
+      }
+      if(relai){
+        const suivant=Math.min(71,Math.max(0,demande)+5);
+        if(recu<(index?.groupes[suivant].octets??source.byteLength))return;
+        relai.abandon();
+      }
+      demarre=true;
+      if(index){
+        try{
+          preparerRelai(source,recu,index);
+          transfert.groupe=transfert.paquet;
+        }catch{relai?.abandon()} // Le lecteur HTML prendra le relais.
+      }
+    }
     if(!reponse.body?.getReader||!Number.isSafeInteger(taille)||
         taille<4096||taille>8*1024*1024||reponse.headers.has("Content-Encoding")){
       const source=await reponse.arrayBuffer();
-      essayer(source,source.byteLength);
+      alimenter(source,source.byteLength);
       return source;
     }
     const source=new Uint8Array(taille),lecture=reponse.body.getReader(),debut=performance.now();
@@ -76,54 +102,63 @@
         if(done)break;
         transfert.paquet=performance.now();
         source.set(value,recu);
-        const avant=recu;
         recu+=value.byteLength;
         // Certains navigateurs n'indiquent pas le débit. Mesurer seulement
         // le transfert, hors temps de réponse et après plusieurs paquets.
         const ms=transfert.paquet-debut;
         const enRetard=cible>0&&!retour&&relai?.epuise()&&recu<ms*(telephone.matches?820:520);
-        if(url===hd&&ms>400&&recu<taille&&
+        if(transfert.hdInitiale&&ms>400&&recu<taille&&
            (recu<320000&&recu<ms*500||recu<taille*.5&&enRetard)){
           lecture.cancel().catch(()=>{});
           throw Error("Débit insuffisant pour la HD");
         }
-        if(avant<4096&&recu>=4096)essayer(source.buffer,recu);
-        else relai?.alimenter(recu);
+        alimenter(source.buffer,recu);
       }
       if(recu!==taille)throw Error("Fichier incomplet");
       return source.buffer;
     }finally{lecture.releaseLock()}
   }
-  function essayer(source,recu){
-    try{preparerRelai(source,recu)}catch{ /* Format inconnu, utiliser le lecteur natif. */ }
-  }
   async function charger(){
     if(charge||calme.matches||economiser||echec||document.hidden)return;
     charge=true;
-    if(natifSeul){
+    // Sans WebCodecs sur PC, les recherches aller-retour du lecteur
+    // HTML utiliseront le même fichier local, sans requêtes de plage.
+    if(natifSeul&&telephone.matches){
       natif();return;
     }
     preparation=true;
-    const avecSecours=url===hd;
-    for(const src of [url,url===hd?compact:hd]){
+    const initiale=url;
+    for(const src of [initiale,initiale===hd?compact:hd]){
       url=src;
       const controle=new AbortController();
-      const transfert={paquet:performance.now()};
-      // Un flux bloqué peut ne renvoyer ni erreur ni données. Ne quitter
-      // la HD que si le geste arrive au bout des images déjà reçues.
-      const veille=avecSecours&&src===hd?setInterval(()=>{
+      const transfert={paquet:performance.now(),hdInitiale:initiale===hd&&src===hd};
+      // Sur ordinateur, profiter des images restantes pour amorcer le
+      // secours pendant un silence réseau, avant de vider la réserve.
+      const veille=transfert.hdInitiale?setInterval(()=>{
         if(document.hidden||calme.matches||!cible||retour)return;
-        const silence=performance.now()-transfert.paquet;
-        if(relai?silence>320&&relai.epuise():silence>1200)controle.abort();
+        const maintenant=performance.now(),silence=maintenant-transfert.paquet;
+        // Quelques octets isolés ne suffisent pas à décoder une image.
+        const stagnant=!telephone.matches&&relai&&maintenant-transfert.groupe>800;
+        if(stagnant||(relai?silence>320&&relai.epuise():silence>1200))controle.abort();
       },100):0;
-      const limite=setTimeout(()=>controle.abort(),src===hd?6500:12000);
+      // Si le transfert progresse encore, ne pas perdre les derniers
+      // groupes d'une vidéo presque complète à cause de sa durée totale.
+      const attente=src===hd?6500:12000;
+      const mobile=telephone.matches;
+      const limite=mobile?setTimeout(()=>controle.abort(),attente):
+        setInterval(()=>{if(performance.now()-transfert.paquet>=attente)controle.abort()},500);
       try{
         const reponse=await fetch(src,{signal:controle.signal,priority:"high"});
         if(!reponse.ok)throw Error("Vidéo indisponible");
         fichier=await recevoir(reponse,transfert);
         break;
-      }catch{relai?.abandon()}
-      finally{clearInterval(veille);clearTimeout(limite)}
+      }catch{
+        if(mobile||src!==initiale)relai?.abandon();
+      }finally{
+        clearInterval(veille);
+        if(mobile)clearTimeout(limite);
+        else clearInterval(limite);
+      }
     }
     preparation=false;
     if(!relai)natif();
@@ -132,7 +167,7 @@
   addEventListener("pagehide",e=>{
     if(!e.persisted&&adresse)URL.revokeObjectURL(adresse);
   });
-  function preparerRelai(source,recu){
+  function indexer(source,recu){
     const donnees=new DataView(source);
     // Vérifier le format attendu avant d'utiliser l'index. Tout autre
     // montage reste pris en charge par le lecteur HTML standard.
@@ -149,7 +184,7 @@
     const options={codec:"avc1."+profil,description:source.slice(config+4,config-4+u(config-4)),
       hardwareAcceleration:"no-preference",optimizeForLatency:true};
     const clefs=new Set(Array.from({length:u(sync+8)},(_,i)=>u(sync+12+4*i)-1));
-    const groupes=[],memoire=new Map();
+    const groupes=[];
     let pos=u(absolus+12),groupe;
     if(!clefs.has(0)||pos>recu||pos<absolus+12+4*u(absolus+8))return;
     for(let i=0;i<72;i++){
@@ -162,6 +197,10 @@
       groupes.push(groupe);
     }
     if(pos!==source.byteLength)return;
+    return {options,largeur,hauteur,groupes};
+  }
+  function preparerRelai(source,recu,{options,largeur,hauteur,groupes}){
+    const memoire=new Map();
     // Garder les groupes H.264 entiers dans les deux sens, y compris sur PC.
     const voisinage=[0,1,-1,2,-2,3,4,-3];
     const horsCache=(i,n)=>groupes[i].fin<n-4||groupes[i].debut>n+4;
@@ -275,7 +314,9 @@
       const avant=disponible;
       while(disponible<71&&groupes[disponible+1].octets<=octets)
         disponible=groupes[disponible+1].fin;
-      if(disponible!==avant)montrerPose(indexPose(cible));
+      if(disponible===avant)return false;
+      montrerPose(indexPose(cible));
+      return true;
     }
     function montrerPose(n){
       if(ferme||calme.matches||echec||disponible<0||document.hidden)return;
@@ -319,7 +360,16 @@
     const enReserve=i=>memoire.has(i);
     // Garder de l'avance sur les octets reçus. Une douzaine d'images
     // représente environ 400 ms de défilement tactile à vitesse normale.
-    const rythme=()=>disponible===71?1:.52+.48*borne((disponible-voulu)/12);
+    function rythme(){
+      if(disponible===71)return 1;
+      const avance=disponible-voulu;
+      if(telephone.matches)return .52+.48*borne(avance/12);
+      // Sur PC, répartir l'attente selon la part du film restant déjà
+      // reçue. Garder un groupe d'avance pour absorber les arrivées
+      // irrégulières et reprendre la pleine vitesse une fois en mémoire.
+      const reserve=Math.max(14,.72*(71-voulu));
+      return .30+.70*borne((avance-4)/reserve);
+    }
     relai={montrerPose,alimenter,abandon,toile,nettoyer,epuise,enReserve,rythme};
     alimenter(recu);
   }
@@ -572,16 +622,13 @@
     charger();
   }
   const amorcerApresAffichage=()=>requestAnimationFrame(()=>requestAnimationFrame(amorcer));
-  // Sur téléphone le fond initial est prioritaire. Dès qu'il est disponible,
-  // le film peut arriver en parallèle des éléments plus bas dans la boutique.
-  if(telephone.matches){
-    if(tirage.complete)amorcerApresAffichage();
-    else{
-      tirage.addEventListener("load",amorcerApresAffichage,{once:true});
-      tirage.addEventListener("error",amorcerApresAffichage,{once:true});
-    }
-  }else if(document.readyState==="complete")amorcerApresAffichage();
-  else addEventListener("load",amorcerApresAffichage,{once:true});
+  // Dès que le fond initial est disponible, amorcer le film sans
+  // attendre le chargement du reste de la boutique.
+  if(tirage.complete)amorcerApresAffichage();
+  else{
+    tirage.addEventListener("load",amorcerApresAffichage,{once:true});
+    tirage.addEventListener("error",amorcerApresAffichage,{once:true});
+  }
   addEventListener("touchstart",()=>{
     if(telephone.matches&&scrollY<2)charger();
     if(!relai&&!preparation&&!echec&&film.hasAttribute("src")&&!film.readyState&&

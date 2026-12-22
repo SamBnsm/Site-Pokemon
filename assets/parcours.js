@@ -136,6 +136,7 @@
   function confirmer(v){
     if(!v.lecteur.pret(v.sens>0?v.etape:71-v.etape,v.sens))return;
     v.etape++;
+    v.blocage=0;
     // Un changement de source au démarrage ne doit pas consommer la
     // marge nécessaire aux recherches pendant le reste du combat.
     if(v.etape===2)v.retard=0;
@@ -149,31 +150,36 @@
     let dt=Math.max(0,Math.min(70,t-v.avant));
     if(v.tactile&&!v.temps)dt=Math.max(dt,12);
     v.avant=t;
-    // Lisser uniquement les baisses de débit en descente. Au retour les
-    // octets sont déjà là, et une rafale choisit toujours sa propre vitesse.
-    const allure=v.sens>0&&v.etape>=2&&v.etape<71&&v.allure===1
-      ? v.lecteur.rythme?.()??1 : v.allure;
+    // Une rafale de molette peut accélérer le film tant que les données
+    // suivent. À la remontée, les images sont déjà sur la machine.
+    const debit=v.sens>0&&v.etape>=2&&v.etape<71&&(!v.tactile||v.allure===1)
+      ? v.lecteur.rythme?.()??1 : 1;
+    const allure=debit<1?debit:v.allure;
     v.vitesse+=(allure-v.vitesse)*(1-Math.exp(-dt/105));
     // Après une image coûteuse, ne pas rattraper tout le temps perdu d'un
     // seul coup. Le duel garde ses poses et le studio sa courbe de mouvement.
     const pas=dt*v.vitesse;
     // Un geste isolé garde le temps nécessaire aux 72 poses du duel.
-    const plafond=v.tactile?(v.film?33:36):v.film&&v.allure===1?49:Infinity;
+    const plafond=v.tactile?(v.film?33:36):v.film&&(v.etape<71||v.allure===1)?49:Infinity;
     let avance=Math.min(pas,plafond);
-    // Les rafales, les inversions et les liens directs restent prioritaires.
-    // Si le réseau est indisponible, la navigation se poursuit sur l'affiche.
+    // Au clavier et à la molette, ne compter que le blocage continu de
+    // la pose en cours. Les retards de paquets distincts ne s'additionnent
+    // jamais et une accélération ne désactive pas la synchronisation.
     if(v.etape<71){
-      // Si la première réponse HD tarde, laisser au lecteur le temps de
-      // tenter la source compacte après son délai de 1,2 s. Aucune attente
-      // ajoutée quand les images sont disponibles, ni pour un autre geste.
-      const limite=v.etape<2&&v.sens>0?2200:900;
-      if(v.retard>=limite||v.allure!==1)v.etape=71;
+      const abandon=v.tactile
+        ? v.retard>=(v.etape<2&&v.sens>0?2200:900)||v.allure!==1
+        : v.blocage&&t-v.blocage>8000;
+      if(abandon)v.etape=71;
       else if(v.temps+avance>v.limite){
         // Après l'amorce, une recherche terminée depuis le dernier dessin
         // permet d'avancer immédiatement, sans perdre un rafraîchissement.
         if(v.etape>=2)confirmer(v);
         const reste=Math.max(0,v.limite-v.temps);
-        if(avance>reste){v.retard+=avance-reste;avance=reste}
+        if(avance>reste){
+          if(v.tactile)v.retard+=avance-reste;
+          else if(!v.blocage)v.blocage=t;
+          avance=reste;
+        }
       }
     }
     v.temps+=avance;
@@ -397,7 +403,9 @@
   }
   reduit.addEventListener("change",()=>{annuler();reevaluer()});
   document.addEventListener("visibilitychange",()=>{
-    if(!document.hidden){reevaluer();if(!trajet)attendre()}
+    if(document.hidden)return;
+    if(trajet&&!trajet.tactile)trajet.blocage=0;
+    reevaluer();if(!trajet)attendre();
   });
   addEventListener("pageshow",e=>{if(e.persisted){reevaluer();if(!trajet)attendre()}});
   if(!window.ResizeObserver)reevaluer();
