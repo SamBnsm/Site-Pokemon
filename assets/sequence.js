@@ -112,7 +112,7 @@
         // Si la HD est encore en transit, demander les 40 images restantes
         // pendant que les premières défilent. Un seul lecteur consomme
         // cette réponse. La requête est annulée si la HD arrive à temps.
-        if(telephone.matches&&url===hd&&relai?.amorce&&!retour){
+        if(url===hd&&relai?.amorce&&!retour){
           const attente=debutCompact.controle=new AbortController();
           debutCompact.suite=fetch(compact,{signal:attente.signal,priority:"high",
             headers:{Range:"bytes="+recu+"-"}}).catch(()=>null);
@@ -145,9 +145,9 @@
       }
       if(index&&transfert.hdInitiale&&!relai&&recu<index.groupes[7].octets)return;
       if(relai){
-        // Sur téléphone, éviter une bascule vers la HD encore partielle
-        // qui priverait le retour de la réserve déjà téléchargée.
-        if(transfert.hdInitiale&&telephone.matches&&relai.amorce&&recu<source.byteLength)return;
+        // Une HD partielle peut se figer après les 32 premières images.
+        // Garder le décodeur de l'amorce jusqu'à réception de toute la HD.
+        if(transfert.hdInitiale&&relai.amorce&&recu<source.byteLength)return;
         // Lors d'un changement de qualité, ne jamais réduire l'avance
         // déjà fournie par l'amorce ou la vidéo en cours sur mobile.
         const avance=relai.amorce?31:telephone.matches?relai.derniere():0;
@@ -272,7 +272,9 @@
         // Si le contact arrive en même temps que le secours, afficher
         // d'abord les deux poses HD déjà décodées.
         if(telephone.matches&&relai&&!relai.amorce&&demande<2&&relai.derniere()>=7)return;
-        if(telephone.matches&&relai?.amorce&&debutCompact?.suite&&demande>=6){
+        // La molette avance moins vite que le geste tactile. Lui laisser
+        // huit images de plus pour finir la HD avant de choisir la suite.
+        if(relai?.amorce&&debutCompact?.suite&&demande>=(telephone.matches?6:14)){
           controle.abort();
           return;
         }
