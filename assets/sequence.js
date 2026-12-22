@@ -261,7 +261,7 @@
             clearTimeout(delai);
             lecture=false;
             if(sorties===avant){abandon();return}
-            if(!ferme)montrerPose(Math.min(71,Math.round(cible/fin*71)));
+            if(!ferme)montrerPose(indexPose(cible));
           }).catch(abandon);
         }catch{abandon()}
         break;
@@ -271,7 +271,7 @@
       const avant=disponible;
       while(disponible<71&&groupes[disponible+1].octets<=octets)
         disponible=groupes[disponible+1].fin;
-      if(disponible!==avant)montrerPose(Math.min(71,Math.round(cible/fin*71)));
+      if(disponible!==avant)montrerPose(indexPose(cible));
     }
     function montrerPose(n){
       if(ferme||calme.matches||echec||disponible<0||document.hidden)return;
@@ -312,7 +312,8 @@
       if(!e.persisted){ferme=true;clearTimeout(delai);nettoyer();if(dec.state!=="closed")dec.close()}
     });
     const epuise=()=>disponible<71&&Math.round(cible/fin*71)>=disponible-2;
-    relai={montrerPose,alimenter,abandon,toile,nettoyer,epuise};
+    const enReserve=i=>memoire.has(i);
+    relai={montrerPose,alimenter,abandon,toile,nettoyer,epuise,enReserve};
     alimenter(recu);
   }
 
@@ -382,6 +383,7 @@
   voile.className="teinte-duel";
   plan.after(voile);
   const borne=x=>Math.max(0,Math.min(x,1));
+  const indexPose=t=>Math.min(71,Math.round(t/fin*71));
   function passage(a,b,t){
     const p=borne((t-a)/(b-a));
     return p*p*(3-2*p);
@@ -433,7 +435,7 @@
   function chercher(e){
     if(!charge||echec||calme.matches||document.hidden)return;
     if(relai){
-      relai.montrerPose(Math.min(71,Math.round(cible/fin*71)));
+      relai.montrerPose(indexPose(cible));
       return;
     }
     if(preparation||!Number.isFinite(film.duration))return;
@@ -493,14 +495,39 @@
       if(reprise&&relai&&!calme.matches)chercher();
       return;
     }
+    // Le zoom et les légendes suivent tous les rafraîchissements. Quand la
+    // même image reste affichée, inutile de reparcourir le cache à 60/120 Hz.
+    // L'arrivée de nouveaux octets et les fins de décodage ont leur propre rappel.
+    const memePose=relai&&projete&&t>0&&dernier>=0&&!reprise&&demande===indexPose(t);
     if(t!==cible)retour=t<cible;
     cible=dernier=t;
     cinematographie(calme.matches||economiser||echec?0:t);
     if(calme.matches||echec||economiser){fait(0);return}
+    if(memePose)return;
     if(!t)fait(0);
     chercher();
   }
   function demander(){if(!raf)raf=requestAnimationFrame(montrer)}
+  // Le trajet piloté et sa pose vidéo partagent le même rafraîchissement.
+  // Les défilements libres gardent leur propre rappel (liens, barre, zoom).
+  const lecteur={
+    afficher(t){
+      if(raf)cancelAnimationFrame(raf);
+      montrer(t);
+    },
+    pret(n,sens){
+      if(echec||economiser||calme.matches)return true;
+      // Depuis un lien vers le studio, le transfert peut s'arrêter avant
+      // la fin du film. En remontant, ne pas attendre une pose plus récente
+      // que le dessin conservé : le lecteur ne repartira pas en avant.
+      if(sens<0&&projete&&demande>=0&&demande<n)return true;
+      if(!projete||demande!==n)return false;
+      if(relai)return relai.enReserve(n+sens);
+      // Une demande de recherche HTML précède la disponibilité de l'image.
+      return !preparation&&!film.seeking&&film.readyState>=2&&
+        Math.floor(film.currentTime*cadence)===n;
+    }
+  };
   function dimensions(){
     mesurer=true;
     if(dernier>=0||location.hash)demander();
@@ -526,14 +553,28 @@
     charger();
   }
   const amorcerApresAffichage=()=>requestAnimationFrame(()=>requestAnimationFrame(amorcer));
-  if(document.readyState==="complete")amorcerApresAffichage();
+  // Sur téléphone le fond initial est prioritaire. Dès qu'il est disponible,
+  // le film peut arriver en parallèle des éléments plus bas dans la boutique.
+  if(telephone.matches){
+    if(tirage.complete)amorcerApresAffichage();
+    else{
+      tirage.addEventListener("load",amorcerApresAffichage,{once:true});
+      tirage.addEventListener("error",amorcerApresAffichage,{once:true});
+    }
+  }else if(document.readyState==="complete")amorcerApresAffichage();
   else addEventListener("load",amorcerApresAffichage,{once:true});
   addEventListener("touchstart",()=>{
     if(telephone.matches&&scrollY<2)charger();
     if(!relai&&!preparation&&!echec&&film.hasAttribute("src")&&!film.readyState&&
        film.networkState===film.NETWORK_IDLE)film.load();
   },{passive:true});
-  addEventListener("orbite:depart-duel",charger);
+  addEventListener("orbite:depart-duel",e=>{
+    charger();
+    if(e.detail)e.detail.lecteur=lecteur;
+    // Au retour après une longue visite hors champ, la dernière image
+    // reste à l'écran mais les groupes voisins ont pu être libérés.
+    if(relai&&(cible===0||cible===1)&&!relai.enReserve(cible===1?70:1))chercher();
+  });
   if(tirage.complete)prolonger();
   document.addEventListener("visibilitychange",()=>{
     if(document.hidden)relai?.nettoyer();

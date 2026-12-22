@@ -21,7 +21,6 @@
   const paliers=[...studio.querySelectorAll(".paliers i")];
   let scenes=[],trajet=null,raf=0,mesure=0,relance=0,dernier=0,dir=1,doigt=null;
   let molette=0,derniereFin=0,dernierSens=0,barre=false,lecture=false;
-  const filmDuel=galerie.querySelector("video");
   // Ce script différé est le dernier de la page. Après une coupure réseau,
   // ne relancer qu'une fois le module manquant, sans doubler les écouteurs.
   function reprendre(nom,secours){
@@ -93,7 +92,7 @@
         pose(trajet.depart+(y-trajet.depart)*p);
       }else if(Math.abs(y-trajet.fin)>1){
         const reste=Math.max(180,trajet.duree-trajet.temps);
-        Object.assign(trajet,{depart:scrollY,fin:y,duree:reste,temps:0,avant:performance.now()});
+        Object.assign(trajet,{depart:scrollY,fin:y,duree:reste,temps:0,etape:71,avant:performance.now()});
       }
     }else if(redimensionne&&libre()&&!champ(document.activeElement)){
       const y=transposer(dernier,avant);
@@ -116,13 +115,28 @@
     instant=t;
   }
   // Rampe courte puis vitesse constante pour tenir la cadence du film.
+  const rampe=v=>v.tactile?.026:.064;
   function progression(t,v){
     // Un geste en cours de route reprend la vitesse de la caméra et
     // freine uniquement à la nouvelle destination (cubique d'Hermite).
     if(v.elan!=null)return t*t*(3-2*t)+v.elan*t*(1-t)*(1-t);
     if(!v.film)return v.tactile?1-(1-t)**3:t*t*(3-2*t);
-    const r=v.tactile?.026:.064;
+    const r=rampe(v);
     return t<r?t*t/(2*r*(1-r)):t>1-r?1-(1-t)**2/(2*r*(1-r)):(t-r/2)/(1-r);
+  }
+  // Inverse de la courbe de défilement. La caméra peut bouger dès le
+  // contact, mais reste dans la pose en cours tant qu'elle n'a pas été
+  // montrée. La marge sous 0,5 absorbe l'arrondi des pixels au défilement.
+  function limitePose(v){
+    const r=rampe(v),p=(v.etape+.38)/71;
+    const d=Math.min(p,1-p)*(1-r);
+    const t=d<r/2?Math.sqrt(2*d*r):d+r/2;
+    return v.duree*(p<.5?t:1-t);
+  }
+  function confirmer(v){
+    if(!v.lecteur.pret(v.sens>0?v.etape:71-v.etape,v.sens))return;
+    v.etape++;
+    v.limite=v.etape<71?limitePose(v):v.duree;
   }
   function tracer(t){
     raf=0;
@@ -131,17 +145,6 @@
     if(!v)return;
     let dt=Math.max(0,Math.min(70,t-v.avant));
     if(v.tactile&&!v.temps)dt=Math.max(dt,12);
-    // Laisser respirer un décodeur occupé. Ne jamais bloquer sur un fichier
-    // absent ou un appareil qui utilise l'affiche de secours.
-    if(v.film&&v.elan==null&&filmDuel.seeking&&!filmDuel.parentElement.querySelector(".lecture-duel")&&!filmDuel.error){
-      if(filmDuel.currentTime!==v.image){
-        v.image=filmDuel.currentTime;v.recherche=t;
-      }
-      if(t-v.recherche>80&&v.retard<1150){
-        v.retard+=dt;
-        dt*=.048;
-      }
-    }else v.recherche=t;
     v.avant=t;
     v.vitesse+=(v.allure-v.vitesse)*(1-Math.exp(-dt/105));
     // Après une image coûteuse, ne pas rattraper tout le temps perdu d'un
@@ -149,9 +152,23 @@
     const pas=dt*v.vitesse;
     // Un geste isolé garde le temps nécessaire aux 72 poses du duel.
     const plafond=v.tactile?(v.film?33:36):v.film&&v.allure===1?49:Infinity;
-    v.temps+=Math.min(pas,plafond);
+    let avance=Math.min(pas,plafond);
+    // Les rafales, les inversions et les liens directs restent prioritaires.
+    // Si le réseau est indisponible, la navigation se poursuit sur l'affiche.
+    if(v.etape<71){
+      if(v.retard>=900||v.allure!==1)v.etape=71;
+      else if(v.temps+avance>v.limite){
+        // Après l'amorce, une recherche terminée depuis le dernier dessin
+        // permet d'avancer immédiatement, sans perdre un rafraîchissement.
+        if(v.etape>=2)confirmer(v);
+        const reste=Math.max(0,v.limite-v.temps);
+        if(avance>reste){v.retard+=avance-reste;avance=reste}
+      }
+    }
+    v.temps+=avance;
     if(v.temps>=v.duree){
       trajet=null;pose(v.fin,t);
+      v.lecteur?.afficher(t);
       derniereFin=performance.now();dernierSens=v.sens;
       v.suite?.();
       return;
@@ -159,7 +176,11 @@
     const p=progression(v.temps/v.duree,v);
     const y=v.depart+(v.fin-v.depart)*p;
     if(v.tactile&&dt>0)v.pente=(y-dernier)/dt;
-    pose(y,t);
+    if(avance>0)pose(y,t);
+    if(v.lecteur){
+      if(avance>0)v.lecteur.afficher(t);
+      if(v.etape<2)confirmer(v);
+    }
     raf=requestAnimationFrame(tracer);
   }
   function aller(cible,sens,suite=null,tactile=false){
@@ -170,7 +191,8 @@
     if(ecart<=2){pose(fin);suite?.();return}
     const h=Math.max(1,scenes[1].a);
     const film=depart<=h+2&&fin<=h+2;
-    if(film)dispatchEvent(new Event("orbite:depart-duel"));
+    const liaison={};
+    if(film)dispatchEvent(new CustomEvent("orbite:depart-duel",{detail:liaison}));
     let duree,elan;
     if(precedent){
       // Une seule courbe, même si les gestes franchissent la limite du
@@ -184,7 +206,10 @@
         tactile?Math.min(320,Math.max(100,265*Math.sqrt(ecart/innerHeight))):
         Math.min(1150,Math.max(320,815*Math.sqrt(ecart/innerHeight)));
     }
-    trajet={nom:cible.nom,lecture:cible.lecture,tactile,depart,fin,sens,film,suite,temps:0,duree,elan,retard:0,image:-1,recherche:performance.now(),avant:performance.now(),allure:1,vitesse:1};
+    const lecteur=liaison.lecteur;
+    const etape=lecteur&&!precedent&&Math.abs(ecart-h)<=2?0:71;
+    trajet={nom:cible.nom,lecture:cible.lecture,tactile,depart,fin,sens,film,suite,temps:0,duree,elan,retard:0,avant:performance.now(),lecteur,etape,allure:1,vitesse:1};
+    if(etape===0)trajet.limite=limitePose(trajet);
     dir=sens;
     raf=requestAnimationFrame(tracer);
   }
