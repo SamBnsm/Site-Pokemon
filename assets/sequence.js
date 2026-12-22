@@ -668,6 +668,7 @@
     }
     echec=true;cinematographie(0);fait(0);
   }
+  let recale=false;
   function chercher(e){
     if(!charge||echec||calme.matches||document.hidden)return;
     if(relai){
@@ -679,12 +680,17 @@
     const n=Math.min(max,Math.round(cible/fin*max));
     if(film.seeking)return;
     if(e?.type==="seeked"&&demande>=0&&demande!==n&&cible>0)fait(cible);
-    const s=(n+.5)/cadence;
-    if(demande!==n){
+    const affiche=Math.floor(film.currentTime*cadence);
+    // Un lecteur natif peut s'arrêter juste après l'image demandée.
+    // Un seul recalage par image, même si "seeked" est émis plusieurs fois.
+    const corriger=demande===n&&e?.type==="seeked"&&!recale&&affiche!==n;
+    if(demande!==n||corriger){
+      recale=corriger;
       demande=n;
       // Si seules les métadonnées sont disponibles, demander explicitement
       // la première image même quand la position initiale est déjà à zéro.
-      if(film.readyState<2||Math.abs(film.currentTime-s)>.51/cadence){
+      if(film.readyState<2||affiche!==n){
+        const s=(n+(corriger&&affiche>n ? .08 : .5))/cadence;
         try{film.currentTime=s;verifierFond()}catch{repli()}
         return;
       }
@@ -777,7 +783,7 @@
         // alors qu'ils annoncent des données disponibles et savent chercher.
         const suivant=(n+sens+.5)/cadence;
         let plages=film.buffered;
-        if(!plages.length&&film.readyState>=3)plages=film.seekable;
+        if(!plages.length)plages=film.seekable;
         for(let i=0;i<plages.length;i++){
           if(plages.start(i)<=suivant&&suivant<=plages.end(i))return true;
         }
