@@ -75,7 +75,11 @@
       while(true){
         const bloc=flux?await flux.read():{value:new Uint8Array(await r.arrayBuffer())};
         if(bloc.done)break;
-        if(!preparation||echec||relai!==proprietaire||calme.matches){controle.abort();return}
+        // Une courte avance HD peut arriver avant la réserve puis se
+        // tarir. Sur mobile, finir de recevoir les 32 poses tant qu'elles
+        // apportent une avance, sans remplacer la HD en cours de lecture.
+        const utile=!proprietaire&&telephone.matches&&relai?.derniere()<31;
+        if(!preparation||echec||calme.matches||relai!==proprietaire&&!utile){controle.abort();return}
         const octets=bloc.value;
         if(!index&&recu+octets.length>=4096){
           source.set(octets.subarray(0,4096-recu),recu);
@@ -90,13 +94,13 @@
         }
         source.set(octets,recu);recu+=octets.length;
         if(proprietaire)proprietaire.alimenter(recu);
-        else if(index&&recu>=index.groupes[7].octets){
+        else if(!relai&&index&&recu>=index.groupes[7].octets){
           preparerRelai(source.buffer,recu,index,true);
           proprietaire=relai;
         }
         if(!flux)break;
       }
-      if(preparation&&index?.groupes[31].octets===recu)debutCompact={source,recu};
+      if(preparation&&index?.groupes[31].octets===recu)debutCompact={source,recu,index};
     }catch{ /* La vidéo complète reste utilisable sans l'amorce. */ }
     finally{clearTimeout(limite)}
   }
@@ -194,14 +198,24 @@
       // l'ouverture HD est déjà en mémoire, elle suffit au premier geste.
       if(initiale===compact)ouverture=ouvrirReserve();
       else secours=setTimeout(()=>{
-        if(!relai&&preparation&&url===hd)ouverture=ouvrirReserve();
+        if(preparation&&url===hd&&(!relai||telephone.matches&&relai.derniere()<15))
+          ouverture=ouvrirReserve();
       },65);
     }
     for(const src of [initiale,initiale===hd?compact:hd]){
       url=src;
       // Si la HD s'interrompt en cours d'amorce, laisser celle-ci
       // alimenter le lecteur avant de demander uniquement la suite.
-      if(src===compact&&ouverture)await ouverture;
+      if(src===compact&&ouverture){
+        await ouverture;
+        // La HD s'est arrêtée. Réutiliser le début du fichier léger
+        // immédiatement, sans attendre la réponse HTTP pour la suite.
+        if(debutCompact&&relai&&!relai.amorce&&relai.derniere()<31){
+          const {source,recu,index}=debutCompact;
+          relai.abandon();
+          try{preparerRelai(source.buffer,recu,index,true)}catch{relai?.abandon()}
+        }
+      }
       const controle=new AbortController();
       const transfert={paquet:performance.now(),hdInitiale:initiale===hd&&src===hd};
       // Sur ordinateur, profiter des images restantes pour amorcer le
