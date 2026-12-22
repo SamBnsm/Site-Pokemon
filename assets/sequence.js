@@ -107,7 +107,17 @@
         }
         if(!flux)break;
       }
-      if(preparation&&index?.groupes[31].octets===recu)debutCompact={source,recu,index};
+      if(preparation&&index?.groupes[31].octets===recu){
+        debutCompact={source,recu,index};
+        // Si la HD est encore en transit, demander les 40 images restantes
+        // pendant que les premières défilent. Un seul lecteur consomme
+        // cette réponse. La requête est annulée si la HD arrive à temps.
+        if(telephone.matches&&url===hd&&relai?.amorce&&!retour){
+          const attente=debutCompact.controle=new AbortController();
+          debutCompact.suite=fetch(compact,{signal:attente.signal,priority:"high",
+            headers:{Range:"bytes="+recu+"-"}}).catch(()=>null);
+        }
+      }
     }catch{ /* La vidéo complète reste utilisable sans l'amorce. */ }
     finally{clearTimeout(limite)}
   }
@@ -135,6 +145,9 @@
       }
       if(index&&transfert.hdInitiale&&!relai&&recu<index.groupes[7].octets)return;
       if(relai){
+        // Sur téléphone, éviter une bascule vers la HD encore partielle
+        // qui priverait le retour de la réserve déjà téléchargée.
+        if(transfert.hdInitiale&&telephone.matches&&relai.amorce&&recu<source.byteLength)return;
         // Lors d'un changement de qualité, ne jamais réduire l'avance
         // déjà fournie par l'amorce ou la vidéo en cours sur mobile.
         const avance=relai.amorce?31:telephone.matches?relai.derniere():0;
@@ -240,7 +253,8 @@
           try{preparerRelai(source.buffer,recu,index,true)}catch{relai?.abandon()}
         }
       }
-      const controle=new AbortController();
+      const suite=src===compact?debutCompact:null;
+      const controle=suite?.controle||new AbortController();
       const transfert={paquet:performance.now(),hdInitiale:initiale===hd&&src===hd};
       // Sur téléphone, tester l'avance dès le geste, avant d'épuiser
       // les premières images HD. Laisser une connexion active les remplir.
@@ -258,6 +272,10 @@
         // Si le contact arrive en même temps que le secours, afficher
         // d'abord les deux poses HD déjà décodées.
         if(telephone.matches&&relai&&!relai.amorce&&demande<2&&relai.derniere()>=7)return;
+        if(telephone.matches&&relai?.amorce&&debutCompact?.suite&&demande>=6){
+          controle.abort();
+          return;
+        }
         if(telephone.matches&&silence>360&&(!relai||relai.derniere()-demande<14||
             relai.amorce&&silence>520)){
           controle.abort();
@@ -277,11 +295,12 @@
       const limite=mobile?setTimeout(()=>controle.abort(),attente):
         setInterval(()=>{if(performance.now()-transfert.paquet>=attente)controle.abort()},500);
       try{
-        const suite=src===compact?debutCompact:null;
         const headers=suite?{Range:"bytes="+suite.recu+"-"}:undefined;
-        const reponse=await fetch(src,{signal:controle.signal,priority:"high",headers});
+        let reponse=await suite?.suite;
+        if(!reponse?.ok)reponse=await fetch(src,{signal:controle.signal,priority:"high",headers});
         if(!reponse.ok)throw Error("Vidéo indisponible");
         fichier=await recevoir(reponse,transfert,suite);
+        if(src===hd)debutCompact?.controle?.abort();
         break;
       }catch{
         // Le premier décodeur reste utilisable pendant le téléchargement
