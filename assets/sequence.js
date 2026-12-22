@@ -93,6 +93,13 @@
           if(!index)return;
         }
         source.set(octets,recu);recu+=octets.length;
+        // La réserve peut dépasser la HD après le départ de la requête
+        // de secours. Seul l'ancien lecteur bloqué peut lui céder sa place.
+        // Ne pas réinitialiser celui du MP4 complet s'il a gagné la course.
+        if(index&&relai?.interrompu&&!retour&&relai.derniere()<31){
+          const prochain=Math.min(31,Math.max(relai.derniere()+1,demande+5));
+          if(recu>=index.groupes[prochain].octets)relai.abandon();
+        }
         if(proprietaire)proprietaire.alimenter(recu);
         else if(!relai&&index&&recu>=index.groupes[7].octets){
           preparerRelai(source.buffer,recu,index,true);
@@ -207,6 +214,7 @@
       // Si la HD s'interrompt en cours d'amorce, laisser celle-ci
       // alimenter le lecteur avant de demander uniquement la suite.
       if(src===compact&&ouverture){
+        if(telephone.matches&&relai&&!relai.amorce)relai.interrompu=true;
         // Si les deux ouvertures sont muettes au premier geste, le MP4
         // léger peut encore répondre. Ne pas attendre le délai de 2,2 s
         // du préfixe. Une réponse complète garde toujours son propre index.
@@ -235,11 +243,11 @@
       function verifier(depart=false){
         if(document.hidden||calme.matches||retour)return;
         const maintenant=performance.now(),silence=maintenant-transfert.paquet;
-        // Si les premières images HD sont bloquées et que le préfixe
-        // est déjà arrivé, faire le relais pendant l'accueil. Reconstruire
-        // le décodeur au contact retarderait justement la première pose.
+        // Si les premières images HD sont bloquées, préparer la suite
+        // pendant l'accueil. Attendre le contact pour changer de décodeur
+        // retarderait justement la première pose.
         if(!depart&&!cible){
-          if(telephone.matches&&silence>320&&debutCompact&&relai&&
+          if(telephone.matches&&silence>320&&relai&&
              !relai.amorce&&relai.derniere()<15)controle.abort();
           return;
         }
