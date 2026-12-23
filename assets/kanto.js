@@ -5,6 +5,7 @@
   const hero=q(".kanto");
   const mouvement=matchMedia("(prefers-reduced-motion:no-preference)");
   const mobile=matchMedia("(max-width:820px)");
+  const telephone=matchMedia("(pointer:coarse) and (max-width:540px), (pointer:coarse) and (max-width:980px) and (max-height:500px)");
   const nav=q(".nav"),choix=q(".liaisons"),menu=q(".menu-k");
   if(!nav||!choix||!menu)return;
   const liens=tous("a",choix);
@@ -74,6 +75,57 @@
   const titre=q(".lettrage"),lettres=tous("path",titre);
   const cercle=q(".couronne"), aura=q(".aura-trio"), cielMatin=q(".ciel-jour img");
   const bandeau=q(".voute p"),orbites=tous(".orbite-lum"),invitation=q(".invitation");
+  // Les deux plans du ciel sont créés uniquement sur un écran de téléphone.
+  // Ils suivent l'horloge de l'accueil, sans boucle supplémentaire.
+  let panorama=null,nuage=null,dernierEclat=-Infinity;
+  const eclats=new Set();
+  function etincelles(e){
+    if(!e.detail||performance.now()-dernierEclat<140||!Element.prototype.animate)return;
+    const bouton=e.target.closest?.(".invitation,.cadran button,.nav a,.audio,.choix button,.bouton,.volet summary");
+    if(!bouton||bouton.closest("dialog"))return;
+    dernierEclat=performance.now();
+    for(let i=0;i<9;i++){
+      const point=document.createElement("i");
+      point.className="etincelle";
+      point.setAttribute("aria-hidden","true");
+      point.style.cssText="left:"+e.clientX+"px;top:"+e.clientY+"px;width:"+(2+i%4)+"px;color:"+(i%2?"#ffd68a":"#ff764c");
+      document.body.append(point);
+      const a=i/9*2*Math.PI,l=27+(i%3)*16;
+      const anim=point.animate([{transform:"scale(.6)"},{opacity:1,offset:.12},
+        {opacity:0,transform:"translate("+Math.cos(a)*l+"px,"+(Math.sin(a)*l+5)+"px) scale(.1)"}],
+        {duration:560,easing:"cubic-bezier(.17,.61,.31,1)"});
+      eclats.add(anim);
+      anim.onfinish=anim.oncancel=()=>{point.remove();eclats.delete(anim)};
+    }
+  }
+  function decorTactile(){
+    if(!telephone.matches||!mouvement.matches){
+      panorama?.remove();
+      panorama=nuage=null;
+      document.removeEventListener("click",etincelles);
+      for(const a of eclats)a.cancel();
+      return;
+    }
+    if(panorama)return;
+    panorama=document.createElement("div");
+    panorama.className="panorama";
+    const filantes=document.createElement("div");
+    filantes.className="filantes";
+    for(let i=0;i<3;i++)filantes.append(document.createElement("i"));
+    nuage=document.createElement("div");
+    nuage.className="poussiere";
+    for(let i=0;i<14;i++){
+      const grosse=i%5===0,etoile=document.createElement(grosse?"b":"i");
+      const place=4+((i*33.3+4.4)%22),x=i%2?100-place:place;
+      etoile.style.cssText="--x:"+x+"%;--y:"+(grosse?43+i*7%40:4+i*23%54)+"%;--r:"+(-i*.65)+"s;--d:"+(grosse?3+i%4:6+i%7)+"s;--e:"+(grosse?7+i%9:1+i%3)+"px";
+      nuage.append(etoile);
+    }
+    panorama.append(filantes,nuage);
+    ecrin.prepend(panorama);
+    document.addEventListener("click",etincelles);
+    avant=-5;
+    prevoir();
+  }
   // Le bouton panier est en dehors de la liste de liens, entre la
   // collection et l'aide dans l'ordre de lecture de la page.
   const panier=q(".nav-panier",nav),aide=liens.findIndex(a=>a.hash==="#aide");
@@ -138,6 +190,11 @@
     // le haut du film. Au retour, le même calcul restitue le même éclat.
     const effacement=borner(p/.78);
     opacite(ecrin,1-effacement*effacement*(3-2*effacement));
+    if(panorama){
+      panorama.classList.toggle("estompe",effacement===1);
+      panorama.style.transform="translate3d(0,"+(p*taille*.25).toFixed(2)+"px,0) scale("+(1+p*.12).toFixed(4)+")";
+      nuage.style.transform="translate3d(0,"+(-p*15).toFixed(2)+"%,0)";
+    }
     // Le ciel reste en retrait tandis que la typographie et les orbites se séparent.
     const avance=borner(p*2.7);
     bandeau.style.transform="translateY("+(-avance*42)+"px)";
@@ -167,7 +224,10 @@
   }
   addEventListener("pageshow",e=>{if(e.persisted)mesurerAuRendu()});
   const apparitions=[];
+  decorTactile();
+  telephone.addEventListener("change",decorTactile);
   mouvement.addEventListener("change",()=>{
+    decorTactile();
     if(!mouvement.matches)preparerCiel();
     if(!mouvement.matches){
       for(const el of [bandeau,cercle,titre,aura,cielMatin,...orbites,...lettres])el.style.removeProperty("transform");

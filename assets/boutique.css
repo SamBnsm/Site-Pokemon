@@ -3285,6 +3285,56 @@ body>.lx-suiveur.viseur::before,body>.lx-suiveur.viseur::after {content:none}
   @media (prefers-reduced-motion:no-preference) {
     .kanto.en-vue :is(.couronne,.orbite-lum) {will-change:transform}
   }
+  @media (pointer:coarse) and (prefers-reduced-motion:no-preference) {
+    .kanto :is(.panorama,.filantes,.poussiere) {position:absolute;inset:0;pointer-events:none}
+    .kanto .panorama {inset:0 -1%;transform-origin:50% 65%}
+    .kanto.en-vue .panorama:not(.estompe) {will-change:transform}
+    .filantes i {
+      position:absolute;height:1px;width:clamp(72px,11vw,200px);background:linear-gradient(90deg,white,transparent);
+      rotate:-26deg;top:15%;left:76%;opacity:0;animation:meteore 7.8s 1.55s infinite both
+    }
+    .filantes i::before {
+      content:"";position:absolute;left:0;top:-1px;width:4px;height:4px;border-radius:50%;
+      background:#fffcde;box-shadow:0 0 7px 2px var(--horizon)
+    }
+    .filantes i+i {animation-delay:4s;top:22%;left:15%;animation-duration:9.2s}
+    .filantes i+i+i {animation-delay:2.1s;top:23%;left:85%;animation-duration:7.8s}
+    .poussiere :is(i,b) {
+      position:absolute;left:var(--x);bottom:var(--y);height:var(--e);width:var(--e);border-radius:100%;
+      animation:envoler var(--d) var(--r) infinite both;opacity:0
+    }
+    .poussiere i {background:#fffadd}
+    .poussiere i::before {
+      content:"";position:absolute;inset:-7px;z-index:-1;
+      background:radial-gradient(closest-side,var(--horizon),transparent)
+    }
+    .poussiere b {animation-name:scintiller}
+    .poussiere b::after {
+      content:"";display:block;width:100%;height:100%;background:#fffadf;
+      clip-path:polygon(50% 0,60% 39%,100% 50%,60% 61%,50% 100%,40% 61%,0 50%,40% 39%)
+    }
+    .kanto:not(.en-vue) .panorama :is(i,b),.panorama.estompe :is(i,b),
+    html:has(dialog[open]) .panorama :is(i,b) {animation-play-state:paused}
+    .etincelle {
+      position:fixed;pointer-events:none;z-index:55;aspect-ratio:1;border-radius:50%;
+      background:currentColor;box-shadow:0 0 7px currentColor
+    }
+    @keyframes envoler {
+      0% {transform:translate(0,0) scale(.3);opacity:0}
+      24%,74% {opacity:.9}
+      100% {transform:translate(3vw,-16svh) scale(.84) rotate(140deg);opacity:0}
+    }
+    @keyframes scintiller {
+      0%,100% {transform:rotate(-60deg) scale(.25);opacity:.2}
+      50% {transform:rotate(12deg) scale(1);opacity:.94}
+    }
+    @keyframes meteore {
+      0% {opacity:0;transform:translateX(15vw) scaleX(.24)}
+      9% {opacity:.95}
+      25% {transform:translateX(-22vw) scaleX(1);opacity:0}
+      34%,100% {opacity:0}
+    }
+  }
   #energies.approche:not(.statique) .plateau .affiche {display:none}
   .galerie-duel .fiche-kanto {
     width:100%;height:100%;min-width:0;min-height:0;-webkit-appearance:none;appearance:none
