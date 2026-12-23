@@ -58,12 +58,13 @@
       col=col*lumiere+contour*irise*(1.-lumiere)*.27;
       gl_FragColor=vec4(col,1.);
     }`;
-  self.metalOrbite=(gl,articles,atlas)=>{
+  self.metalOrbite=async(gl,articles,atlas)=>{
     const program=gl.createProgram();
     function shader(type,src){
       const o=gl.createShader(type);
       gl.shaderSource(o,src);gl.compileShader(o);
-      if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(o));
+      // Soumettre les deux shaders sans attendre le pilote entre les deux.
+      // Une compilation impossible fait aussi échouer la liaison du programme.
       gl.attachShader(program,o);gl.deleteShader(o);
     }
     shader(gl.VERTEX_SHADER,sommets);shader(gl.FRAGMENT_SHADER,foil);
@@ -96,9 +97,21 @@
       const a=gl.getAttribLocation(program,nom);
       gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,k,gl.FLOAT,false,20,offset);
     }
-    const textures=self.impressionOrbite(atlas,dessin=>{
+    const textures=await self.impressionOrbite(atlas,async(dessin,pause)=>{
       const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
-      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,dessin);
+      if(pause){
+        // Hors worker, fractionner la copie RGBA pour laisser passer les
+        // gestes. Ni rééchantillonnage, ni modification des dimensions.
+        const {width:w,height:h}=dessin,c=dessin.getContext("2d");
+        gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+        let debut=performance.now();
+        for(let y=0;y<h;y+=128){
+          const lignes=Math.min(128,h-y);
+          const bloc=c.getImageData(0,y,w,lignes);
+          gl.texSubImage2D(gl.TEXTURE_2D,0,0,y,gl.RGBA,gl.UNSIGNED_BYTE,bloc);
+          if(y+lignes<h&&performance.now()-debut>=5){await pause();debut=performance.now()}
+        }
+      }else gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,dessin);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
       for(const axe of [gl.TEXTURE_WRAP_S,gl.TEXTURE_WRAP_T])gl.texParameteri(gl.TEXTURE_2D,axe,gl.CLAMP_TO_EDGE);
@@ -107,7 +120,7 @@
     });
     // Une allocation refusée par le pilote ne déclenche pas d'exception JS.
     // Tester à l'initialisation uniquement, jamais dans la boucle d'animation.
-    if(gl.getError()!==gl.NO_ERROR)throw Error("Textures indisponibles");
+    if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw Error("Textures indisponibles");
     gl.enable(gl.CULL_FACE);
     let largeur=0,hauteur=0;
     function remplacer(i,dessin){
@@ -170,13 +183,13 @@ if(typeof document==="undefined"){
         gl=scene.getContext("webgl",{antialias:true,alpha:true,depth:false,failIfMajorPerformanceCaveat:true});
         if(gl){
           scene.addEventListener("webglcontextlost",signaler,{once:true});
-          moteur=self.metalOrbite(gl,data.articles,atlas);
+          moteur=await self.metalOrbite(gl,data.articles,atlas);
         }else{
           // Sans accélération matérielle, préparer les quatre impressions
           // et leurs miniatures ici aussi, sans bloquer le défilement.
           importScripts("/Site-Pokemon/assets/secours.js");
           scene.addEventListener("contextlost",signaler,{once:true});
-          moteur=self.secoursOrbite(scene,data.articles,atlas);
+          moteur=await self.secoursOrbite(scene,data.articles,atlas);
         }
       }
       finally{atlas?.close()}

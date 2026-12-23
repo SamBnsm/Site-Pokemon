@@ -223,7 +223,7 @@
          !v.lecteur.pret(v.sens>0?71:0,0)){
         if(!v.blocage)v.blocage=t;
         v.temps=v.duree;
-        pose(v.sens>0?v.fin:1,t);
+        pose(v.sens>0?v.fin-1:1,t);
         v.lecteur.afficher(t);
         raf=requestAnimationFrame(tracer);
         return;

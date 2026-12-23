@@ -62,8 +62,15 @@
   // Ce préfixe contient les 32 premières images originales du MP4
   // compact. Décoder seulement les voisines de la pose affichée.
   let debutCompact=null,rafale=false,verifierDepart=null;
-  async function ouvrirReserve(){
+  function demanderSuite(index){
     const controle=new AbortController();
+    const suite=fetch(compact,{signal:controle.signal,priority:"high",
+      headers:{Range:"bytes="+index.groupes[31].octets+"-"}}).catch(()=>null);
+    return {controle,suite};
+  }
+  async function ouvrirReserve(premier=false){
+    const controle=new AbortController();
+    let suiteAnticipee=null;
     const limite=setTimeout(()=>controle.abort(),2200);
     try{
       const r=await fetch("/Site-Pokemon/assets/duel-amorce.bin",{priority:"high",signal:controle.signal});
@@ -105,6 +112,12 @@
           preparerRelai(source.buffer,recu,index,true);
           proprietaire=relai;
         }
+        // En mode compact, l'index donne déjà la fin exacte du préfixe.
+        // Masquer l'aller-retour réseau pendant la réception des poses 16–31.
+        // Si un autre transfert a pris la main, ne pas le doubler.
+        if(premier&&!suiteAnticipee&&proprietaire&&proprietaire===relai&&
+           proprietaire.derniere()>=15&&recu<index.groupes[31].octets&&!compactEnCours)
+          suiteAnticipee=demanderSuite(index);
         if(!flux)break;
       }
       if(preparation&&index?.groupes[31].octets===recu){
@@ -112,14 +125,12 @@
         // Si la HD est encore en transit, demander les 40 images restantes
         // pendant que les premières défilent. Un seul lecteur consomme
         // cette réponse. La requête est annulée si la HD arrive à temps.
-        if(url===hd&&relai?.amorce&&!retour){
-          const attente=debutCompact.controle=new AbortController();
-          debutCompact.suite=fetch(compact,{signal:attente.signal,priority:"high",
-            headers:{Range:"bytes="+recu+"-"}}).catch(()=>null);
-        }
+        if(suiteAnticipee||url===hd&&relai?.amorce&&!retour)
+          Object.assign(debutCompact,suiteAnticipee||demanderSuite(index));
+        suiteAnticipee=null;
       }
     }catch{ /* La vidéo complète reste utilisable sans l'amorce. */ }
-    finally{clearTimeout(limite)}
+    finally{clearTimeout(limite);suiteAnticipee?.controle.abort()}
   }
   async function recevoir(reponse,transfert,suite){
     transfert.paquet=performance.now();
@@ -206,6 +217,7 @@
       return source.buffer;
     }finally{lecture.releaseLock()}
   }
+  let compactEnCours=false;
   async function charger(){
     if(charge||calme.matches||economiser||echec||document.hidden)return;
     charge=true;
@@ -220,7 +232,7 @@
     if(!natifSeul&&cible===0&&scrollY<2){
       // Ne pas doubler les transferts sur une connexion rapide. Si
       // l'ouverture HD est déjà en mémoire, elle suffit au premier geste.
-      if(initiale===compact)ouverture=ouvrirReserve();
+      if(initiale===compact)ouverture=ouvrirReserve(true);
       else secours=setTimeout(()=>{
         if(preparation&&url===hd&&(!relai||telephone.matches&&relai.derniere()<15))
           ouverture=ouvrirReserve();
@@ -254,6 +266,7 @@
         }
       }
       const suite=src===compact?debutCompact:null;
+      if(src===compact)compactEnCours=true;
       const controle=suite?.controle||new AbortController();
       const transfert={paquet:performance.now(),hdInitiale:initiale===hd&&src===hd};
       // Sur téléphone, tester l'avance dès le geste, avant d'épuiser
@@ -406,7 +419,7 @@
     // préparer hors du fil des gestes. Jamais plus de deux images d'avance,
     // aucune attente au rendu, même si le navigateur bloque le worker.
     const pret=new Map();
-    let aide=null,enCours=-1,activer=false;
+    let aide=null,enCours=-1,activer=false,conversionsLentes=0;
     let mesurerCout=!!(window.Worker&&window.OffscreenCanvas&&window.VideoFrame?.prototype.clone);
     function viderDessins(){
       for(const image of pret.values())image.close();
@@ -520,6 +533,9 @@
       const i=Math.round(frame.timestamp*cadence/1e6);
       if(ferme||!groupes[i]||horsCache(i,voulu)){frame.close();return}
       memoire.get(i)?.close();memoire.set(i,frame);
+      // Si un démarrage ou un demi-tour attend cette image, la présenter
+      // sans attendre la sortie des trois autres images du groupe.
+      if(i===voulu&&actuel!==i&&cible>0&&lecture)montrerPose(indexPose(cible));
     }});
     try{dec.configure(options)}catch{abandon();return}
     toile.addEventListener("contextlost",abandon,{once:true});
@@ -597,7 +613,11 @@
           sansAide();
           try{ctx.drawImage(memoire.get(n),0,0)}catch{abandon();return}
         }
-        if(debut&&performance.now()-debut>4){activer=true;mesurerCout=false}
+        if(debut){
+          const cout=performance.now()-debut;
+          conversionsLentes=cout>2?conversionsLentes+1:0;
+          if(cout>4||conversionsLentes>=3&&telephone.matches){activer=true;mesurerCout=false}
+        }
         actuel=n;demande=n;
         if(!toile.parentNode){retirerPlan();plan.append(toile);cadre.classList.add("relai")}
         toile.dataset.temps=((n+.5)/cadence).toFixed(6);
@@ -753,7 +773,30 @@
     }
     echec=true;cinematographie(0);fait(0);
   }
-  let recale=false;
+  // Sur WebKit, même en pause, un seek terminé peut se trouver plusieurs
+  // images après la cible si le fil principal a été occupé. Garder la même
+  // pose demandée et retenter au rafraîchissement suivant, jamais en boucle
+  // dans les événements seeked / canplay.
+  let reprises=0,rechercheDepuis=-Infinity,relances=0,recherche=0,finPresentee=false;
+  let rechercheFinie=-Infinity;
+  function caler(n,offset){
+    clearTimeout(recherche);
+    finPresentee=false;
+    function appliquer(){
+      recherche=0;
+      if(relai||echec||demande!==n||calme.matches||document.hidden)return;
+      rechercheDepuis=performance.now();
+      try{film.currentTime=(n+offset)/cadence;verifierFond()}catch{repli()}
+    }
+    // Laisser le navigateur terminer l'image en cours avant de déplacer
+    // la tête de lecture. Un geste opposé peut encore remplacer la demande.
+    if(telephone.matches&&projete&&offset===.5){
+      // Le décodeur peut toujours libérer la surface de la recherche
+      // précédente au moment où il émet seeked. Ne pas le rappeler aussitôt.
+      recherche=setTimeout(appliquer,Math.max(0,8-(performance.now()-rechercheFinie)));
+    }
+    else appliquer();
+  }
   function chercher(e){
     if(!charge||echec||calme.matches||document.hidden)return;
     if(relai){
@@ -763,22 +806,25 @@
     if(preparation||!Number.isFinite(film.duration))return;
     const max=Math.max(0,Math.round(film.duration*cadence)-1);
     const n=Math.min(max,Math.round(cible/fin*max));
-    if(film.seeking)return;
+    // Un dernier événement de l'ancienne pose peut arriver avant que
+    // la recherche différée de la nouvelle ait réellement commencé.
+    if(film.seeking||(recherche&&demande===n))return;
+    if(e?.type==="seeked")rechercheFinie=performance.now();
     if(e?.type==="seeked"&&demande>=0&&demande!==n&&cible>0)fait(cible);
     const affiche=Math.floor(film.currentTime*cadence);
-    // Un lecteur natif peut s'arrêter juste après l'image demandée.
-    // Un seul recalage par image, même si "seeked" est émis plusieurs fois.
-    const corriger=demande===n&&e?.type==="seeked"&&!recale&&affiche!==n;
-    if(demande!==n||corriger){
-      recale=corriger;
+    if(demande!==n){
+      reprises=relances=0;
       demande=n;
       // Si seules les métadonnées sont disponibles, demander explicitement
       // la première image même quand la position initiale est déjà à zéro.
       if(film.readyState<2||affiche!==n){
-        const s=(n+(corriger&&affiche>n ? .08 : .5))/cadence;
-        try{film.currentTime=s;verifierFond()}catch{repli()}
+        caler(n,.5);
         return;
       }
+    }else if(e?.type==="seeked"&&!reprises&&affiche!==n){
+      reprises++;
+      caler(n,affiche>n?.08:.72);
+      return;
     }
     if(film.readyState>=2)fait(cible);
   }
@@ -857,13 +903,43 @@
       // la fin du film. En remontant, ne pas attendre une pose plus récente
       // que le dessin conservé : le lecteur ne repartira pas en avant.
       if(sens<0&&projete&&demande>=0&&demande<n)return true;
-      if(!projete||demande!==n)return false;
-      if(relai)return relai.enReserve(n+sens);
+      // Une recherche peut rester ouverte plusieurs secondes sur WebKit.
+      // Ne pas relancer à chaque rafraîchissement, ni chercher hors tampon.
+      // Décaler la requête dans la même image pour sortir du seek suspendu.
+      if(!relai&&!preparation&&telephone.matches&&film.seeking&&film.readyState>=2&&
+         n===indexPose(cible)&&relances<2&&performance.now()-rechercheDepuis>200*(relances+1)){
+        demande=n;
+        caler(n,++relances===1?.26:.58);
+        return false;
+      }
+      if(demande!==n)return false;
+      if(relai)return projete&&relai.enReserve(n+sens);
       // Une demande de recherche HTML précède la disponibilité de l'image.
-      if(preparation||film.seeking||film.readyState<2||Math.floor(film.currentTime*cadence)!==n)return false;
+      if(recherche||preparation||film.seeking||film.readyState<2)return false;
+      const affiche=Math.floor(film.currentTime*cadence);
+      // Laisser au lecteur natif une présentation entre deux recherches
+      // rapprochées. Le chemin WebCodecs conserve sa cadence indépendante.
+      if(sens&&telephone.matches&&performance.now()-rechercheDepuis<29)return false;
+      if(affiche===n&&!projete){
+        if(cible>0)fait(cible);
+        return false;
+      }
+      if(affiche!==n){
+        if(!telephone.matches||n!==indexPose(cible))return false;
+        if(performance.now()-rechercheDepuis<16)return false;
+        // Un décodeur qui arrondit systématiquement à la même image ne
+        // doit pas immobiliser la caméra pendant tout le délai de secours.
+        if(reprises>=5)return true;
+        reprises++;
+        caler(n,affiche>n?.08:.72);
+        return false;
+      }
+      // L'affiche et les cartes peuvent masquer la dernière pose. Lui
+      // réserver le rafraîchissement où elle vient d'être confirmée.
+      if(!sens&&!finPresentee){finPresentee=true;return false}
       // Une recherche hors tampon peut interrompre le téléchargement et
       // relancer plusieurs requêtes de plage lors d'une remontée immédiate.
-      if(film.networkState===film.NETWORK_LOADING){
+      if(film.networkState===film.NETWORK_LOADING&&!telephone.matches){
         // Certains lecteurs WebKit ne publient aucune plage de tampon
         // alors qu'ils annoncent des données disponibles et savent chercher.
         const suivant=(n+sens+.5)/cadence;

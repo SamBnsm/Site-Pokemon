@@ -4,10 +4,10 @@
   "use strict";
   const largeur = 63 / 88, arrondi = 52 / 1408, focale = 3.65;
 
-  self.secoursOrbite = (canvas, articles, atlas) => {
+  self.secoursOrbite = async (canvas, articles, atlas) => {
     const c = canvas.getContext("2d");
     if (!c) throw Error("Rendu 2D indisponible");
-    const faces = self.impressionOrbite(atlas);
+    const faces = await self.impressionOrbite(atlas);
     const vignettes = [];
     function vignette(id) {
       if (vignettes[id]) return vignettes[id];

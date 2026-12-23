@@ -677,7 +677,7 @@
       if(!secours)await import("/Site-Pokemon/assets/metal.js");
       const gl=!secours&&toile.getContext("webgl",{antialias:true,alpha:true,depth:false,failIfMajorPerformanceCaveat:true});
       if(!gl)throw Error("Rendu 2D");
-      moteur=window.metalOrbite(gl,articles,planche);
+      moteur=await window.metalOrbite(gl,articles,planche);
       toile.addEventListener("webglcontextlost",secourir,{once:true});
       scene.dataset.rendu="3d";
     }catch{
@@ -685,7 +685,7 @@
       // Garder le dernier dessin à l'écran jusqu'à la fin de la préparation.
       // La surface transférée ne peut pas être redimensionnée par la page.
       const copie=toile.cloneNode();
-      const repli=window.secoursOrbite(copie,articles,planche);
+      const repli=await window.secoursOrbite(copie,articles,planche);
       for(const [i,fichier] of rectos){
         let face;
         try{face=await imprimerFace(i,fichier);repli.remplacer(i,face)}

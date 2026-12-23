@@ -1,5 +1,5 @@
 /* Dos de la série Orbite. Projection à plat, une seule fois par atlas. */
-self.dosOrbite = (c) => {
+self.dosOrbite = async (c, pause) => {
   const tau = Math.PI * 2;
   let seed = 13471;
   const rand = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 4294967296;
@@ -39,6 +39,7 @@ self.dosOrbite = (c) => {
   ]);
   c.fillStyle = ruban;
   for (let k = 0; k < 160; k++) {
+    if (pause && k % 40 === 0) await pause();
     const phase = k % 6 * tau / 6 + (rand() - .5) * .46;
     const largeur = k < 18 ? .16 * rand() + .056 : .034 * rand() + .003;
     const torsion = rand() * .75 + 2.44;
@@ -57,6 +58,7 @@ self.dosOrbite = (c) => {
   c.globalAlpha = 1;
   // Les éclats suivent la vitesse tangentielle du tourbillon.
   for (let k = 0; k < 480; k++) {
+    if (pause && k % 160 === 0) await pause();
     const a = rand() * tau, r = 218 + rand() ** 1.65 * 340;
     const l = 1.4 + rand() ** 6 * 51, w = .65 + rand() ** 4 * 3.8;
     const x = r * Math.cos(a), y = r * Math.sin(a);
@@ -76,6 +78,7 @@ self.dosOrbite = (c) => {
   }
   c.restore();
   // Corps laqué. La courbure de la ceinture donne la perspective du dessous.
+  if (pause) await pause();
   c.save();
   c.rotate(-.295);
   disque(0, 18, 245, radial(0, 18, 245, [[0, "#000416"], [.82, "#000827f2"], [1, "#00116800"]]));

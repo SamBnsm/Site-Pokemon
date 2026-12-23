@@ -53,10 +53,31 @@
   self.protectionOrbite=imprimer;
   // WebGL peut importer et libérer chaque surface avant d'allouer la suivante.
   // Le moteur 2D, lui, conserve les originaux pour les gros plans.
-  self.impressionOrbite=(atlas,preparer=toile=>toile)=>{
-    const faces=[0,1,2].map(n=>preparer(imprimer(atlas,n)));
-    const revers=surface();self.dosOrbite(revers);
-    faces.push(preparer(revers.canvas));
+  self.impressionOrbite=async(atlas,preparer=toile=>toile)=>{
+    // Sans transfert de canvas, la préparation partage le fil des gestes.
+    // Donner une occasion au navigateur de présenter le film entre les faces.
+    const film=typeof document!=="undefined"&&document.querySelector(".fond-duel video");
+    const pause=typeof document==="undefined"?null:async()=>{
+      if(self.scheduler?.yield)await self.scheduler.yield();
+      else await new Promise(fin=>setTimeout(fin,0));
+      // Ne pas faire attendre l'événement seeked derrière une copie de texture.
+      if(film?.seeking)await new Promise(fin=>{
+        const pret=()=>{clearTimeout(max);film.removeEventListener("seeked",pret);fin()};
+        const max=setTimeout(pret,65);
+        film.addEventListener("seeked",pret,{once:true});
+      });
+    };
+    const faces=[];
+    for(let n=0;n<3;n++){
+      if(pause)await pause();
+      const dessin=imprimer(atlas,n);
+      if(pause)await pause();
+      faces.push(await preparer(dessin,pause));
+    }
+    if(pause)await pause();
+    const revers=surface();await self.dosOrbite(revers,pause);
+    if(pause)await pause();
+    faces.push(await preparer(revers.canvas,pause));
     return faces;
   };
 })();
