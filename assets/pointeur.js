@@ -42,7 +42,7 @@
       frame=dernier=0;actif=lire=false;cible=contact=null;
       gain=gainFin=gainDepart=1;tempsGain=500;
       quitter();
-      racine.classList.remove("souris-active");
+      if(racine.classList.contains("souris-active"))racine.classList.remove("souris-active");
       outil.className="viseur lx-suiveur est-cache";
       delete outil.dataset.sur;
     }

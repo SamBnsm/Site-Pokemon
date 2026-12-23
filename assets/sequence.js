@@ -420,12 +420,17 @@
     function preparerDessin(){
       if(!activer||ferme||document.hidden||calme.matches)return;
       const direction=voulu===71?-1:voulu===0?1:sens;
+      // Sur téléphone, la pose à l'écran et celle qu'on vient de quitter
+      // sont déjà converties. Les réutiliser si le pouce repart en arrière.
+      // Deux poses d'avance au plus, quatre dessins en tout, aucun doublon.
+      const minimum=telephone.matches?-1:1;
       for(const [i,dessin] of pret){
-        if((i-voulu)*direction<0||Math.abs(i-voulu)>2||i===actuel){
+        const distance=(i-voulu)*direction;
+        if(distance<minimum||distance>2){
           dessin.close();pret.delete(i);
         }
       }
-      if(enCours!==-1||pret.size>=2)return;
+      if(enCours!==-1)return;
       for(let pas=1;pas<=2;pas++){
         const i=voulu+pas*direction,original=memoire.get(i);
         if(!original||i===actuel||pret.has(i))continue;

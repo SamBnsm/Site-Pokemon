@@ -725,7 +725,7 @@
   // Priorité au premier dessin du film et à la sortie de la galerie.
   const gestes=["wheel","touchstart","pointerdown","keydown","scroll","hashchange","orbite:depart-duel"];
   const auDepart=()=>!location.hash||location.hash==="#contenu"||location.hash==="#duel";
-  let preparation=false,attente=0,disposition=0;
+  let preparation=false,attente=0,disposition=0,dernierDepart=0;
   function approcher(){
     disposition=0;
     section.classList.add("approche");
@@ -734,22 +734,30 @@
     if(preparation)return;
     // Laisser le début du duel et les premiers gestes au lecteur vidéo.
     // Les liens directs et les sauts de position gardent la priorité.
-    const debut=!calme.matches&&scrollY<innerHeight*2&&auDepart();
+    const y=scrollY,hauteur=hauteurVue||innerHeight;
+    const debut=!calme.matches&&y<hauteur*2&&auDepart();
     if(e&&debut&&(e.type==="pointerdown"||e.type==="touchstart"))return;
     // Un demi-tour sur les premières poses ne doit pas démarrer le studio.
     // Les liens directs et la navigation sans animation restent immédiats.
-    if(e&&debut&&telephone.matches&&e.type!=="hashchange"&&scrollY<innerHeight*.32){
-      if(attente&&scrollY<2){clearTimeout(attente);attente=0}
-      return;
+    if(e&&debut&&telephone.matches&&e.type!=="hashchange"){
+      // Annuler le réveil différé dès le changement de direction, y compris
+      // si la caméra reste un instant bloquée sur la même pose du duel.
+      const retour=e.detail?.sens<0||y<dernierDepart;
+      dernierDepart=y;
+      if(retour||y<hauteur*.32){
+        if(attente){clearTimeout(attente);attente=0}
+        if(retour&&disposition){cancelAnimationFrame(disposition);disposition=0}
+        return;
+      }
     }
     prechargerPlanche();
     // La galerie animée et le film se superposent pendant le premier
     // écran. Lancer les textures juste après, même sur une machine lente
     // où la galerie met plus de 320 ms à s'effacer.
-    if(e&&debut&&scrollY<innerHeight&&e.type!=="hashchange"){
+    if(e&&debut&&y<hauteur&&e.type!=="hashchange"){
       // Préparer la mise en page hors champ avant de démarrer le moteur
       // et avant que les calques du titre quittent l'écran.
-      if(telephone.matches&&scrollY>=innerHeight*.65&&!disposition&&!section.classList.contains("approche"))
+      if(telephone.matches&&y>=hauteur*.65&&!disposition&&!section.classList.contains("approche"))
         disposition=requestAnimationFrame(approcher);
       if(!attente)attente=setTimeout(preparer,850);
       return;
@@ -767,7 +775,9 @@
     lancer().catch(afficheSeule);
     // Le premier geste donne la priorité aux cartes. Les particules ne
     // sont visibles qu'à u > .68 et un accès direct les monte dans image().
-    if(debut&&telephone.matches)setTimeout(monterAnneaux,420);
+    if(debut&&telephone.matches)setTimeout(()=>{
+      if(!document.hidden&&scrollY>=y)monterAnneaux();
+    },420);
     else if(debut&&window.requestIdleCallback)requestIdleCallback(monterAnneaux,{timeout:850});
     else if(debut)setTimeout(monterAnneaux,800);
     else monterAnneaux();

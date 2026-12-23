@@ -3283,6 +3283,14 @@ body>.lx-suiveur.viseur::before,body>.lx-suiveur.viseur::after {content:none}
   }
   .fond-duel .plan-duel {will-change:transform}
   @media (prefers-reduced-motion:no-preference) {
+    /* Conserver la boîte du canevas entre l'affiche et la première pose. */
+    .fond-duel.relai:not(.projete) .lecture-duel {display:block;visibility:hidden}
+    /* Calculer la géométrie au premier rendu, sans dessiner le studio
+       ni demander ses textures au milieu de la sortie du titre. */
+    @media (scripting:enabled) and (max-width:680px) {
+      .ouverture:not(.approche) .plateau {content-visibility:visible;visibility:hidden}
+      .ouverture:not(.approche) .plateau .affiche {display:none}
+    }
     .kanto.en-vue :is(.couronne,.orbite-lum) {will-change:transform}
   }
   @media (pointer:coarse) and (prefers-reduced-motion:no-preference) {

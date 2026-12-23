@@ -374,10 +374,14 @@
     clearTimeout(relance);relance=setTimeout(terminer,ms);
   }
   addEventListener("scroll",()=>{
+    const y=scrollY;
+    // La caméra a déjà enregistré cette position dans pose(). Pendant une
+    // rafale, ne pas interroger les dimensions à chaque écho de scrollTo.
+    // Les changements de fenêtre sont aussi suivis par les deux resize.
+    if(trajet?.tactile&&Math.abs(y-dernier)<.6)return;
     if(telephone.matches&&!zoom()&&(largeur!==innerWidth||hauteur!==innerHeight)){
       reevaluer();return;
     }
-    const y=scrollY;
     if(Math.abs(y-dernier)<.6)return;
     if(trajet&&Math.abs(y-dernier)>2)annuler();
     dir=y>dernier?1:-1;dernier=y;
@@ -406,7 +410,7 @@
     if(e.type!=="pointermove"&&doigt.id!==p.identifier)return;
     if(doigt.actif){
       if(e.cancelable)e.preventDefault();
-      if(doigt.sens&&trajet?.film&&libre()){
+      if(doigt.sens&&trajet?.film&&!trajet.suspendu){
         // Mesurer depuis l'extrémité du geste, même si le doigt ne repasse
         // pas par son point de départ. Le bruit et les événements doublés
         // ne doivent ni inverser le film ni empiler une carte de plus.
@@ -504,6 +508,9 @@
     if(telephone.matches)clearTimeout(relance);
     else if(!trajet)attendre(220);
     reevaluer();
+  });
+  window.visualViewport?.addEventListener("resize",()=>{
+    if(trajet?.tactile&&!zoom()&&(largeur!==innerWidth||hauteur!==innerHeight))reevaluer();
   });
   if(window.ResizeObserver){
     const ro=new ResizeObserver(()=>{if(!scenes.length)mesurer();else reevaluer()});

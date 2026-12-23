@@ -178,29 +178,36 @@
     if(!visible||!mouvement.matches)return;
     const p=borner(y/taille),k=1-Math.exp(-Math.min(68,t-dernier)/99);
     dernier=t;
+    const rxAvant=rx,ryAvant=ry;
     rx+=k*(px-rx);ry+=k*(py-ry);
     if(Math.abs(rx-px)+Math.abs(ry-py)>.045)prevoir();
-    // Deux parallaxes opposées derrière le titre et les tirages immobiles.
-    cercle.style.transform="translate3d("+(-1.5*rx).toFixed(2)+"px,"+(ry*1.6+p*taille*.31).toFixed(2)+"px,0) rotate("+(-p*49-rx*.26).toFixed(2)+"deg) scale("+(1+p*.8).toFixed(3)+")";
-    titre.style.transform="translate3d("+(-rx*.72).toFixed(2)+"px,"+(-ry*.72).toFixed(2)+"px,0)";
-    aura.style.transform="translate3d("+(rx*11).toFixed(1)+"px,"+(ry*7+p*taille*.16).toFixed(1)+"px,0)";
+    const bouge=avant<0||rx!==rxAvant||ry!==ryAvant;
+    if(bouge) titre.style.transform="translate3d("+(-rx*.72).toFixed(2)+"px,"+(-ry*.72).toFixed(2)+"px,0)";
+    // Au retour, recalculer les deux parallaxes dès le premier pixel visible.
+    if(p<.78&&(bouge||avant!==p)){
+      cercle.style.transform="translate3d("+(-1.5*rx).toFixed(2)+"px,"+(ry*1.6+p*taille*.31).toFixed(2)+"px,0) rotate("+(-p*49-rx*.26).toFixed(2)+"deg) scale("+(1+p*.8).toFixed(3)+")";
+      aura.style.transform="translate3d("+(rx*11).toFixed(1)+"px,"+(ry*7+p*taille*.16).toFixed(1)+"px,0)";
+    }
     if(avant===p)return;
+    // Le lettrage atteint sa butée bien avant la fin de l'effacement.
+    const avance=borner(p*2.7);
+    if(avant<0||avance!==borner(avant*2.7)){
+      bandeau.style.transform="translateY("+(-avance*42)+"px)";
+      for(let i=0;i<5;i++){
+        const n=i-2;
+        lettres[i].style.transform="translate("+n*avance*19+"%,"+((Math.abs(n)*11-24)*avance)+"%) rotate("+n*avance*5+"deg)";
+      }
+    }
     avant=p;
     // Le voile de la galerie se retire avec le geste, avant d'atteindre
     // le haut du film. Au retour, le même calcul restitue le même éclat.
     const effacement=borner(p/.78);
     opacite(ecrin,1-effacement*effacement*(3-2*effacement));
+    panorama?.classList.toggle("estompe",effacement===1);
+    if(effacement===1)return;
     if(panorama){
-      panorama.classList.toggle("estompe",effacement===1);
       panorama.style.transform="translate3d(0,"+(p*taille*.25).toFixed(2)+"px,0) scale("+(1+p*.12).toFixed(4)+")";
       nuage.style.transform="translate3d(0,"+(-p*15).toFixed(2)+"%,0)";
-    }
-    // Le ciel reste en retrait tandis que la typographie et les orbites se séparent.
-    const avance=borner(p*2.7);
-    bandeau.style.transform="translateY("+(-avance*42)+"px)";
-    for(let i=0;i<5;i++){
-      const n=i-2;
-      lettres[i].style.transform="translate("+n*avance*19+"%,"+((Math.abs(n)*11-24)*avance)+"%) rotate("+n*avance*5+"deg)";
     }
     orbites[0].style.transform="rotate("+(-9+p*37)+"deg) scale("+(1+p*.67)+")";
     orbites[1].style.transform="rotate("+(8-p*48)+"deg) scale("+(1+p*.84)+")";
